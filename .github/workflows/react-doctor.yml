@@ -12,7 +12,7 @@ on:
     types: [opened, synchronize, reopened, ready_for_review]
   # Scans `develop` on every push to track the health-score trend and catch regressions that slipped past PR review.
   push:
-    branches: ["develop"]
+    branches: ['develop']
 
 permissions:
   contents: read
@@ -29,13 +29,13 @@ jobs:
   react-doctor:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           # Historial completo: React Doctor necesita el merge base con `develop`
           # para reportar solo los issues nuevos de la PR y no los preexistentes.
           fetch-depth: 0
 
-      - uses: millionco/react-doctor@v2
+      - uses: millionco/react-doctor@695e46eee203a5d1855020191aa7e9c010a1250e # v2.4.0
         # Advisory by default: React Doctor reports findings on every PR — a
         # sticky summary comment, inline review comments, and a commit status
         # with the health score — but never fails the check, so it won't red-X
