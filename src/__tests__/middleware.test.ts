@@ -41,11 +41,11 @@ const mockSession = (
 };
 
 const run = async (path: string, init?: { method?: string }) => {
-  const { middleware } = await import('../../middleware');
-  return middleware(new NextRequest(`http://localhost:3000${path}`, init));
+  const { proxy } = await import('../proxy');
+  return proxy(new NextRequest(`http://localhost:3000${path}`, init));
 };
 
-describe('middleware', () => {
+describe('proxy', () => {
   beforeEach(() => {
     vi.clearAllMocks();
   });
