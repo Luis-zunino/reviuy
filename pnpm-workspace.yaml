@@ -11,7 +11,7 @@ overrides:
   '@modelcontextprotocol/sdk': '>=1.31.0'
   sirv: 3.0.2
   qs: '>=6.16.0'
-  minimatch: '>=3.1.4'
+  minimatch: '>=11.0.10'
   hono: '>=4.13.11'
   '@hono/node-server': '>=2.0.10'
   express-rate-limit: '>=8.5.1'
@@ -26,7 +26,11 @@ overrides:
   systeminformation: '>=5.33.16'
   adm-zip: '>=0.6.1'
   browserslist: '>=4.28.7'
-  engine.io: '>=6.6.10'
+  engine.io: '>=6.6.13'
+  # Critical/high advisories 2026-12: command injection on Windows (cross-spawn)
+  # and DoS via unbounded pong responses (ws 8.x)
+  cross-spawn: '>=7.1.1 <8'
+  'ws@^8.0.0': '>=8.23.0'
   fast-uri: '>=3.1.9 <4'
   nanoid: '>=3.3.16 <4'
   socket.io-parser: '>=4.2.7'
