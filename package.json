@@ -17,7 +17,7 @@
     "supabase:reset": "npx supabase db reset",
     "supabase:migrate": "npx supabase migration up",
     "supabase:diff": "npx supabase db diff",
-    "db:lint": "npx supabase db lint --local --level warning --fail-on error",
+    "db:lint": "npx supabase db lint --local --schema public --level warning --fail-on error",
     "db:test:rls": "npx supabase test db",
     "db:test:static": "pnpm db:lint",
     "db:test:security": "pnpm db:test:static && pnpm db:test:rls",
