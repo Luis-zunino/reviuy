@@ -9,10 +9,18 @@ import type {
 import { Dispatch, SetStateAction } from 'react';
 import { FormReviewSchema } from '@/schemas/review.schema';
 import { type NominatimEntity } from '@/modules/addresses';
+import { type ReviewImage } from '@/modules/property-reviews';
 import { type RealEstateWithVotesPublic } from '@/modules/real-estates';
 
 export interface ReviewFormProps {
   isLoading?: boolean;
+  /** No se pudo cargar la reseña a editar. */
+  isError?: boolean;
+  /** Guardando: se bloquea la edición, porque los cambios ya no se enviarían. */
+  isSubmitting: boolean;
+  existingImages?: ReviewImage[];
+  isPreparingImages: boolean;
+  setIsPreparingImages: Dispatch<SetStateAction<boolean>>;
   fields: FieldArrayWithId<FormReviewSchema, 'review_rooms', 'id'>[];
   replace: UseFieldArrayReplace<FormReviewSchema, 'review_rooms'>;
   form: UseFormReturn<FormReviewSchema, undefined, FormReviewSchema>;

@@ -73,7 +73,7 @@ describe('getRateLimiter', () => {
     const vote = getRateLimiter('vote');
     expect(vote).toBeDefined();
     expect(mockRedisFromEnv).toHaveBeenCalledTimes(1);
-    expect(mockRatelimitCtor).toHaveBeenCalledTimes(6);
+    expect(mockRatelimitCtor).toHaveBeenCalledTimes(7);
 
     vi.clearAllMocks();
 
@@ -99,7 +99,7 @@ describe('getRateLimiter', () => {
     expect(authEmail).toBeDefined();
     expect(authOauth).toBeDefined();
     expect(authRefresh).toBeDefined();
-    expect(mockRatelimitCtor).toHaveBeenCalledTimes(6);
+    expect(mockRatelimitCtor).toHaveBeenCalledTimes(7);
   });
 
   it('throws when Redis is not configured', async () => {
