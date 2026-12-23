@@ -31,6 +31,8 @@ overrides:
   # and DoS via unbounded pong responses (ws 8.x)
   cross-spawn: '>=7.1.1 <8'
   'ws@^8.0.0': '>=8.23.0'
+  # High advisories 2026-12 (GHSA-*): CPU/stack DoS via html-to-text (react-email)
+  domutils: '>=4.1.0 <5'
   fast-uri: '>=3.1.9 <4'
   nanoid: '>=3.3.16 <4'
   socket.io-parser: '>=4.2.7'
