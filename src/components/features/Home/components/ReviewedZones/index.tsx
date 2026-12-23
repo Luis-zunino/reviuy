@@ -3,6 +3,8 @@
 import { LazyMotion, m, domAnimation, Variants } from 'framer-motion';
 import { MapPin, Star, MessageSquareText, ArrowRight } from 'lucide-react';
 import { StarRatingDisplay } from '@/components/common/StarRating';
+import { Badge } from '@/components/ui/badge';
+import { buttonVariants } from '@/components/ui/button';
 import { manrope, playfair } from '@/constants/fonts.constant';
 import { cn } from '@/lib/utils/cn';
 import Link from 'next/link';
@@ -104,16 +106,13 @@ const ZoneCard = ({ zone }: { zone: TopReviewZone }) => (
         </p>
       </div>
       {zone.avgZoneRating !== null && (
-        <div className="flex items-center gap-1 rounded-full bg-white/60 dark:bg-reviuy-gray-800/60 px-2.5 py-1 shadow-xs backdrop-blur-sm">
-          <Star
-            className="size-3 fill-reviuy-gray-500 text-reviuy-gray-500"
-            aria-hidden="true"
-          />
+        <Badge variant="secondary" className="rounded-full px-2.5 py-1">
+          <Star className="fill-reviuy-gray-500 text-reviuy-gray-500" aria-hidden="true" />
           <span className="sr-only">Calificación de la zona:</span>
           <span className={`${manrope.className} text-sm font-bold text-foreground`}>
             {ratingFormat.format(zone.avgZoneRating)}
           </span>
-        </div>
+        </Badge>
       )}
     </div>
 
@@ -195,10 +194,7 @@ export const ReviewedZones = ({ zones: [leadZone, ...otherZones] }: ReviewedZone
           >
             <Link
               href={PagesUrls.EXPLORE_REVIEWS}
-              className={cn(
-                manrope.className,
-                'group inline-flex items-center gap-2 rounded-xl border border-reviuy-gray-300 dark:border-reviuy-gray-600 bg-white dark:bg-reviuy-gray-800 px-5 py-2.5 text-sm font-semibold text-foreground shadow-sm transition-all hover:shadow-md'
-              )}
+              className={cn(buttonVariants({ variant: 'outline' }), manrope.className, 'group')}
             >
               Explorar todas las zonas
               <ArrowRight className="size-4 transition-transform duration-200 group-hover:translate-x-1" />

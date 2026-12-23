@@ -4,6 +4,7 @@ import { LazyMotion, m, domAnimation, Variants } from 'framer-motion';
 import Link from 'next/link';
 import { MapPin, ThumbsUp, Quote } from 'lucide-react';
 import { StarRatingDisplay } from '@/components/common/StarRating';
+import { Badge } from '@/components/ui/badge';
 import { manrope, playfair } from '@/constants/fonts.constant';
 import { PagesUrls } from '@/enums';
 import { cn } from '@/lib/utils/cn';
@@ -87,11 +88,11 @@ const ReviewCard = ({ review, className }: ReviewCardProps) => {
             </span>
           )}
         </div>
-        <div className="flex items-center gap-1 rounded-full bg-reviuy-gray-50 px-2.5 py-1 text-xs font-medium text-muted-foreground">
-          <ThumbsUp className="size-3" aria-hidden="true" />
+        <Badge variant="secondary" className="rounded-full px-2.5 py-1 text-muted-foreground">
+          <ThumbsUp aria-hidden="true" />
           <span className="sr-only">Votos positivos:</span>
           {review.likes}
-        </div>
+        </Badge>
       </div>
     </m.article>
   );
