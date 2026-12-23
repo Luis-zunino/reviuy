@@ -84,6 +84,11 @@ jobs:
       - name: Apply local migrations and seed data
         run: supabase db reset --local
 
+      # RLS, triggers y RPCs (pgTAP). Cada archivo corre en una transacción con
+      # ROLLBACK: no deja datos para el e2e.
+      - name: Run database tests
+        run: supabase test db --local
+
       # .env.e2e está en .gitignore: se genera desde el stack local. Además se
       # exporta a $GITHUB_ENV para que `next build` inline las NEXT_PUBLIC_*.
       - name: Generate .env.e2e from local Supabase

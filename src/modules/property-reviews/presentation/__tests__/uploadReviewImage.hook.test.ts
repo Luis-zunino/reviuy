@@ -35,13 +35,9 @@ describe('useUploadReviewImage', () => {
     const { result } = renderHook(() => useUploadReviewImage());
 
     const file = new File(['test'], 'test.jpg', { type: 'image/jpeg' });
-    const input = { reviewId: 'review-123', osmId: 'osm-123', file };
+    const input = { reviewId: 'review-123', file };
     await result.current.mutateAsync(input);
 
-    expect(uploadReviewImageAction).toHaveBeenCalledWith(
-      'review-123',
-      'osm-123',
-      expect.any(FormData)
-    );
+    expect(uploadReviewImageAction).toHaveBeenCalledWith('review-123', expect.any(FormData));
   });
 });

@@ -24,6 +24,7 @@ export type ReviewWithVotesPublic = Database['public']['Views']['reviews_with_vo
 export type ReviewPublicWithRelations = ReviewWithVotesPublic & {
   review_rooms: ReviewRoom[];
   real_estates: RealEstateWithVotesPublic | null;
+  review_images?: ReviewImage[];
 };
 
 export type PropertyReviewRoomDraft = {
@@ -197,9 +198,14 @@ export interface ReviewImage {
   created_at: string;
 }
 
-export interface UploadReviewImageInput {
+/** Destino de una subida, resuelto en el servidor tras verificar dueño y límite. */
+export interface ReviewImageUploadTarget {
   reviewId: string;
   osmId: string;
+  order: number;
+}
+
+export interface UploadReviewImageInput extends ReviewImageUploadTarget {
   file: Buffer;
   filename: string;
   contentType: string;

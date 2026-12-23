@@ -12,12 +12,21 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { LazyMapComponent } from '@/components/common';
+import { ImagesField } from '../ImagesField';
 import type { FirstFormProps } from './types';
 import { PropertyType } from '@/enums';
 import { FormReviewSchema } from '@/schemas/review.schema';
 
 export const FirstForm = (props: FirstFormProps) => {
-  const { form, onSelectAddress, ...rest } = props;
+  const {
+    form,
+    onSelectAddress,
+    existingImages,
+    isPreparingImages,
+    isSaving,
+    setIsPreparingImages,
+    ...rest
+  } = props;
   const {
     formState: { errors },
     control,
@@ -148,6 +157,13 @@ export const FirstForm = (props: FirstFormProps) => {
         />
         {errors.description && <p className="text-red-500 text-sm">{errors.description.message}</p>}
       </div>
+      <ImagesField
+        form={form}
+        existingImages={existingImages}
+        isPreparing={isPreparingImages}
+        isSaving={isSaving}
+        setIsPreparing={setIsPreparingImages}
+      />
     </div>
   );
 };

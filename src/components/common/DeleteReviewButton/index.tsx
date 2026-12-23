@@ -1,11 +1,14 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import { Button } from '@/components/ui/button';
 import { Trash2 } from 'lucide-react';
 import { DeleteReviewDialog } from '@/components/common';
 import { useDeleteReview } from '@/modules/property-reviews/presentation';
 import { useRouter } from 'next/navigation';
+import { REVIEW_KEYS } from '@/constants/query-keys.constant';
+import { PagesUrls } from '@/enums/pagesUrls.enum';
 import type { DeleteReviewButtonProps } from './types';
 import { toast } from 'sonner';
 
@@ -16,10 +19,24 @@ export const DeleteReviewButton: React.FC<DeleteReviewButtonProps> = ({
   size = 'sm',
   className = '',
 }) => {
-  const { back } = useRouter();
+  const { replace } = useRouter();
+  const queryClient = useQueryClient();
+  const deletedReviewIdRef = useRef<string | null>(null);
   const [showDeleteDialog, setShowDeleteDialog] = useState(false);
 
   const { mutateAsync, isPending } = useDeleteReview();
+
+  // Al salir y no antes: quitar la reseña de la caché con el detalle abierto lo
+  // reemplazaría por un error antes de navegar.
+  useEffect(
+    () => () => {
+      if (!deletedReviewIdRef.current) return;
+      queryClient.removeQueries({
+        queryKey: [REVIEW_KEYS.getReviewById, deletedReviewIdRef.current],
+      });
+    },
+    [queryClient]
+  );
 
   // Si no es el propietario, no mostrar el componente
   if (!review.is_mine) {
@@ -44,7 +61,13 @@ export const DeleteReviewButton: React.FC<DeleteReviewButtonProps> = ({
             toast.success('Reseña eliminada', {
               description: data.message,
             });
-            back();
+            deletedReviewIdRef.current = review.id;
+            // No `back()`: la página anterior puede ser otra vista de la reseña borrada.
+            replace(
+              review.address_osm_id
+                ? PagesUrls.ADDRESS_DETAILS.replace(':osmId', review.address_osm_id)
+                : PagesUrls.HOME
+            );
             setShowDeleteDialog(false);
           } else {
             toast.error('Error al eliminar', {
