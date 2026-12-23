@@ -1,14 +1,14 @@
 # Testeo del flujo — Reportar contenido (reseñas / inmobiliarias)
 
-> Flujo: usuarios reportan reseñas o inmobiliarias con un motivo; los reportes quedan auditados y solo moderan vía `moderate_reports` (service_role). Vía API routes `/api/report-*` y server actions de moderation.
+> Flujo: usuarios reportan reseñas o inmobiliarias con un motivo; los reportes quedan auditados y solo moderan vía `moderate_reports` (service_role). Vía server actions de moderation.
 
 ## Arquitectura del flujo (objeto de test)
 
 ```
-UI → server action  ┐
-API → /api/report-* ┴→ createReportXUseCase → rateLimit('report-*:<userId>', 'sensitive')
+UI → server action → createReportXUseCase → rateLimit('report-*:<userId>', 'sensitive')
                                               → RPC report_review / report_real_estate
                                               → tabla reportes + security_logs (Trigger M3)
+                                              → si se guardó: email al equipo (ResendReportNotifier)
 service_role → moderate_reports (único rol habilitado)
 ```
 
@@ -34,7 +34,7 @@ service_role → moderate_reports (único rol habilitado)
 |---|---|
 | Reportar la **propia** reseña | bloqueado (`success:false`, M3) + toast — verify-services lo cobra como asserts |
 | B reporta la reseña 2 veces (mismo motivo u otro) | bloqueado **unique constraint** (`success:false`) |
-| Sin sesión | la API route devuelve `UNAUTHORIZED` (`getAuthenticatedUser()` null) — nunca inserta |
+| Sin sesión | la server action lanza `UNAUTHORIZED` — nunca inserta |
 | 4º reporte en < 1h | bloqueado por Redis `sensitive` 3/1h con la key correcta |
 | Payload fuera de los motivos del enum | rechazo del api schema (`reportReviewApiSchema`) |
 | Moderar con B (authenticated) | `moderate_reports` bloqueado por grant — only `service_role` |
@@ -60,7 +60,7 @@ Verificar en Upstash después de un reporte: la key con TTL ≤ 1h.
 
 | Nivel | Suite / comando | Qué cubre |
 |---|---|---|
-| Unit | `report-review.use-case.test.ts` (+ los 3 de real estate) | rate limit, orden de reglas (self → unique → rate), auditoría |
+| Unit | `report-review.use-case.test.ts` (+ los 2 de real estate) | rate limit, orden de reglas (self → unique → rate), auditoría |
 | Unit | `reportReview.hook.test.ts`, `reportRealEstate*` | hooks de la UI |
 | E2E | `e2e/specs/contact.spec.ts` (misma ruta de email) | recovery para reportes en CI — luchar por specs nuevos (F2-04 del plan) |
 | Integración DB | `pnpm test:services` → "report_review: A NO puede reportar su propia review (M3)", "B reporta review ajena (spam) — OK", "reporte doble bloqueado por unique", "moderate_reports solo service_role" | reglas server-side contra DB de staging |
@@ -88,7 +88,7 @@ Verificar en Upstash después de un reporte: la key con TTL ≤ 1h.
 |---|---|---|
 | R6 | Reportar la reseña propia | bloqueado (M3) — verify-services |
 | R7 | Reporte duplicado por mismo user (content) | unique constraint → `success:false` |
-| R8 | Anon | API routes exigen sesión (`getAuthenticatedUser`) |
+| R8 | Anon | la server action exige sesión |
 | R9 | Forzar insert REST a `review_reports`/`security_logs` | bloqueado (S2) |
 
 ### 6.3 Rate limits y colas
@@ -111,7 +111,8 @@ Verificar en Upstash después de un reporte: la key con TTL ≤ 1h.
 
 ## Referencias técnicas
 
-- Use-cases: `src/modules/moderation/application/commands/report-{review,real-estate,real-estate-review,real-estate-by-name}.use-case.ts`
-- API: `src/app/api/report-review/route.tsx`, `report-real-estate/`, `report-real-estate-review/` (+ `createSupabaseServerClient + getAuthenticatedUser`)
+- Use-cases: `src/modules/moderation/application/commands/report-{review,real-estate,real-estate-review}.use-case.ts`
+- Server actions: `src/modules/moderation/presentation/report.actions.ts`
+- Email: `src/modules/moderation/infrastructure/notifications/resend-report-notifier.ts`
 - DB: RPCs `report_review` / `report_real_estate` (+ security_logs) — migraciones `003_functions_core.sql`, `011_audit_fixes.sql` (M3)
 - Rate: scope `sensitive` 3/1h en `src/lib/redis/rate-limit.ts`
