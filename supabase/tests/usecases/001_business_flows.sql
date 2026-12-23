@@ -39,7 +39,7 @@ BEGIN;
 
 CREATE EXTENSION IF NOT EXISTS pgtap;
 
-SELECT plan(129);
+SELECT plan(139);
 
 -- =============================================================================
 -- HELPERS
@@ -1190,6 +1190,78 @@ SELECT is(
    WHERE old_data ? 'apartment_number' OR new_data ? 'apartment_number'),
   0,
   'borrar cuenta: limpia apartment_number de la auditoría histórica');
+
+-- =============================================================================
+-- 18. FILTRO DE CONTENIDO — las RPC lo aplican aunque no se use la app
+-- =============================================================================
+SELECT pg_temp.as_owner();
+SELECT is(
+  (SELECT count(*)::int FROM unnest(ARRAY[
+     '091234567', '99123456', '24001234', '+598 91234567', '(091) 234-5678',
+     '091-234-567', '1.234.567-8', '1234567', 'AA123456', 'Son unos BOLUDOS, puta madre'
+   ]) t WHERE public.text_validation_error('Texto ' || t || ' fin') IS NOT NULL),
+  10, 'text_validation_error: detecta teléfonos, documentos e insultos');
+
+SELECT is(
+  (SELECT count(*)::int FROM unnest(ARRAY[
+     'Alquiler de $ 25.000 en 2024', 'Av. 18 de Julio 1234 apto 302', 'Mala reputación',
+     'Disputa por 45000 pesos', 'Fui del 2021 al 2023', '', NULL
+   ]) t WHERE public.text_validation_error(t) IS NOT NULL),
+  0, 'text_validation_error: no marca precios, años, direcciones ni palabras que contienen otras');
+
+SELECT is(
+  has_function_privilege('authenticated', 'public.text_validation_error(text)', 'EXECUTE'),
+  false, 'text_validation_error: interna, sin EXECUTE para clientes');
+
+SELECT pg_temp.as_user('22222222-2222-2222-2222-222222222222');
+SELECT pg_temp.clear_rl();
+SELECT is(
+  (public.create_review(
+      p_title => 'Buena zona', p_description => 'Llamame al 091234567', p_rating => 4,
+      p_address_text => 'Calle Filtro', p_address_osm_id => 'R800001',
+      p_latitude => -34.9, p_longitude => -56.16)).error,
+  'El texto contiene números telefónicos', 'create_review: rechaza teléfonos');
+
+SELECT is(
+  (public.create_review(
+      p_title => 'Buena zona', p_description => 'Muy linda', p_rating => 4,
+      p_address_text => 'Calle Filtro', p_address_osm_id => 'R800001',
+      p_latitude => -34.9, p_longitude => -56.16,
+      p_real_estate_experience => 'El dueño es 1.234.567-8')).error,
+  'El texto contiene números de documento',
+  'create_review: filtra también la experiencia con la inmobiliaria');
+
+SELECT public.create_review(
+  p_title => 'Filtro ok', p_description => 'Muy linda', p_rating => 4,
+  p_address_text => 'Calle Filtro', p_address_osm_id => 'R800001',
+  p_latitude => -34.9, p_longitude => -56.16);
+SELECT is(
+  public.update_review(
+    p_review_id => (SELECT id FROM public.reviews_public WHERE title = 'Filtro ok'),
+    p_title => 'Una mierda')->>'error',
+  'El texto contiene lenguaje inapropiado', 'update_review: rechaza insultos');
+
+SELECT is(
+  public.create_real_estate(p_name => 'Inmobiliaria 24001234')->>'error',
+  'El texto contiene números telefónicos', 'create_real_estate: rechaza teléfonos en el nombre');
+
+SELECT public.create_real_estate(p_name => 'Inmobiliaria Filtro');
+SELECT is(
+  public.create_real_estate_review(
+    p_real_estate_id => (SELECT id FROM public.real_estates_public WHERE name = 'Inmobiliaria Filtro'),
+    p_title => 'Atención', p_description => 'Llamar al 099123456', p_rating => 2)->>'error',
+  'El texto contiene números telefónicos', 'create_real_estate_review: rechaza teléfonos');
+
+SELECT is(
+  public.create_real_estate_review(
+    p_real_estate_id => (SELECT id FROM public.real_estates_public WHERE name = 'Inmobiliaria Filtro'),
+    p_title => 'Atención filtro', p_description => 'Correcta', p_rating => 4)->>'success',
+  'true', 'create_real_estate_review: acepta texto válido');
+SELECT is(
+  public.update_real_estate_review(
+    p_review_id => (SELECT id FROM public.real_estate_reviews_public WHERE title = 'Atención filtro'),
+    p_description => 'Son unos boludo')->>'error',
+  'El texto contiene lenguaje inapropiado', 'update_real_estate_review: rechaza insultos');
 
 -- =============================================================================
 -- FIN

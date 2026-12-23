@@ -94,8 +94,8 @@ export type ReviewRoomSchema = z.infer<typeof formReviewRoomSchema>;
 
 // Schema para validar datos después de formatDataToBackend (con latitude/longitude como números)
 export const backendReviewSchema = z.object({
-  title: z.string().min(10).max(100),
-  description: z.string().min(20).max(800),
+  title: z.string().min(10).max(100).superRefine(textValidationRefinement),
+  description: z.string().min(20).max(800).superRefine(textValidationRefinement),
   rating: z.number().min(1).max(5),
   property_type: z.string().optional().nullable(),
   address_text: z.string().min(1),
@@ -112,7 +112,7 @@ export const backendReviewSchema = z.object({
   summer_comfort: z.string().optional(),
   humidity: z.string().optional(),
   real_estate_id: z.string().optional().nullable(),
-  real_estate_experience: z.string().optional().nullable(),
+  real_estate_experience: z.string().optional().nullable().superRefine(textValidationRefinement),
   apartment_number: z.string().superRefine(apartmentNumberRefinement).optional().nullable(),
   review_rooms: z
     .array(

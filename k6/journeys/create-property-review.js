@@ -91,7 +91,8 @@ export default function (data) {
   const addr = ADDRESSES[addrIdx];
   const propertyType = PROPERTY_TYPES[(vuIndex + __ITER) % PROPERTY_TYPES.length];
   const realEstateId = testRealEstates[(vuIndex + __ITER) % testRealEstates.length];
-  const timestamp = Date.now();
+  // base36: 13 dígitos seguidos los rechaza el filtro de teléfonos
+  const timestamp = Date.now().toString(36);
 
   const reviewPayload = JSON.stringify({
     p_title: `Load Test Property Review ${timestamp}`,

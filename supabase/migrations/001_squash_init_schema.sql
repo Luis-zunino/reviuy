@@ -660,6 +660,37 @@ comment on FUNCTION public.log_security_event is
   'Logging de seguridad con SECURITY INVOKER. Las funciones que la llaman deben tener permiso de INSERT en security_logs.';
 
 -- =============================================================================
+-- 6a-bis. text_validation_error
+-- =============================================================================
+-- Devuelve el motivo por el que un texto público no se admite, o NULL si es válido.
+-- La API de Supabase permite llamar a las RPC sin pasar por la app, así que el
+-- filtro debe estar también aquí. Mantener alineado con
+-- src/utils/textValidation.util.ts (la app suma además la lista en inglés de
+-- bad-words). Varios campos: unirlos con ' | ' para que no se combinen dígitos.
+create or replace function public.text_validation_error (p_text text) returns text
+language sql immutable security invoker
+set search_path = public, pg_temp
+as $function$
+  select case
+    when p_text ~* '\y(puta|puto|mierda|carajo|boludo|pelotudo|concha|verga|choto|pija|sorete|boba|bobo|pelotuda)\y'
+      then 'El texto contiene lenguaje inapropiado'
+    when p_text ~ '\y0?9\d{7,8}\y'                      -- celular: 091234567
+      or p_text ~ '\y0?[2-4]\d{6,7}\y'                  -- fijo: 24001234
+      or p_text ~ '\+?598\s?0?9\d{7,8}\y'               -- +598 91234567
+      or p_text ~ '\(\d{2,4}\)\s?\d{3,4}[-\s]?\d{4}'    -- (091) 234-5678
+      or p_text ~ '\d{3}[-\s]?\d{3}[-\s]?\d{3,4}'       -- 091-234-567
+      then 'El texto contiene números telefónicos'
+    when p_text ~ '\y\d\.\d{3}\.\d{3}-\d\y'             -- cédula: 1.234.567-8
+      or p_text ~ '\y\d{7,8}\y'                         -- cédula sin formato
+      or p_text ~ '\y[A-Z]{2}\d{6,7}\y'                 -- pasaporte: AA123456
+      then 'El texto contiene números de documento'
+  end;
+$function$;
+
+comment on function public.text_validation_error is
+  'Motivo por el que un texto público no se admite (insultos, teléfonos, documentos) o NULL. Interna: la usan las RPC de escritura.';
+
+-- =============================================================================
 -- 6b. check_rate_limit (versión final from 015, con e2e bypass)
 -- =============================================================================
 create or replace function public.check_rate_limit (
@@ -1612,6 +1643,12 @@ BEGIN
 
     END IF;
 
+    -- Contenido: sin insultos, teléfonos ni documentos
+    IF text_validation_error(concat_ws(' | ', p_title, p_description)) IS NOT NULL THEN
+      RETURN json_build_object('success', false, 'error',
+        text_validation_error(concat_ws(' | ', p_title, p_description)));
+    END IF;
+
     -- Validar rating
     IF p_rating < 1 OR p_rating > 5 THEN
         RETURN json_build_object('success', FALSE, 'error', 'El rating debe estar entre 1 y 5');
@@ -1695,6 +1732,12 @@ BEGIN
   IF p_rating IS NOT NULL AND (p_rating < 1 OR p_rating > 5) THEN
     RETURN json_build_object('success', false, 'error', 'La calificación debe estar entre 1 y 5');
   END IF;
+  -- Contenido: sin insultos, teléfonos ni documentos
+  IF text_validation_error(concat_ws(' | ', p_title, p_description)) IS NOT NULL THEN
+    RETURN json_build_object('success', false, 'error',
+      text_validation_error(concat_ws(' | ', p_title, p_description)));
+  END IF;
+
   UPDATE public.real_estate_reviews SET
     title = COALESCE(p_title, title),
     description = COALESCE(p_description, description),
@@ -1968,6 +2011,12 @@ OR p_name = '' THEN RETURN json_build_object(
     'El nombre es obligatorio'
 );
 
+END IF;
+
+-- Contenido: sin insultos, teléfonos ni documentos
+IF text_validation_error(concat_ws(' | ', p_name, p_description)) IS NOT NULL THEN
+  RETURN json_build_object('success', false, 'error',
+    text_validation_error(concat_ws(' | ', p_name, p_description)));
 END IF;
 
 -- Insertar la inmobiliaria
@@ -2774,6 +2823,12 @@ BEGIN
     RETURN (false, NULL :: uuid, NULL :: text, 'La experiencia con la inmobiliaria supera los 200 caracteres' :: text);
   END IF;
 
+  -- Contenido: sin insultos, teléfonos ni documentos
+  IF text_validation_error(concat_ws(' | ', p_title, p_description, p_real_estate_experience)) IS NOT NULL THEN
+    RETURN (false, NULL :: uuid, NULL :: text,
+      text_validation_error(concat_ws(' | ', p_title, p_description, p_real_estate_experience)));
+  END IF;
+
   IF p_latitude < -90 OR p_latitude > 90 OR p_longitude < -180 OR p_longitude > 180 THEN
     RETURN (false, NULL :: uuid, NULL :: text, 'Coordenadas fuera de rango' :: text);
   END IF;
@@ -3057,6 +3112,12 @@ BEGIN
 
   IF char_length(p_real_estate_experience) > 200 THEN
     RETURN json_build_object('success', false, 'error', 'La experiencia con la inmobiliaria supera los 200 caracteres');
+  END IF;
+
+  -- Contenido: sin insultos, teléfonos ni documentos
+  IF text_validation_error(concat_ws(' | ', p_title, p_description, p_real_estate_experience)) IS NOT NULL THEN
+    RETURN json_build_object('success', false, 'error',
+      text_validation_error(concat_ws(' | ', p_title, p_description, p_real_estate_experience)));
   END IF;
 
   IF p_latitude < -90 OR p_latitude > 90 OR p_longitude < -180 OR p_longitude > 180 THEN
@@ -4848,6 +4909,7 @@ revoke execute on function public.get_real_estate_review_vote_counts(uuid) from 
 -- =============================================================================
 revoke execute on function public.check_rate_limit(text, integer, integer) from public, anon, authenticated;
 revoke execute on function public.log_security_event(text, text, text, jsonb) from public, anon, authenticated;
+revoke execute on function public.text_validation_error(text) from public, anon, authenticated;
 
 -- Funciones admin (solo service_role)
 revoke execute on function public.moderate_reports(uuid, text, text, text) from public, anon, authenticated;
