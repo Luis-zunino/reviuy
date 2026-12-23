@@ -34,10 +34,10 @@ Permitir a la comunidad señalar contenido inapropiado (reseñas o inmobiliarias
 
 ### Doble notificación
 
-Cada reporte genera dos efectos simultáneos:
+Cada reporte genera dos efectos, en este orden y en una sola llamada al servidor:
 
 1. Queda registrado en la base de datos con estado inicial `pending`.
-2. Se envía un email al correo de contacto del equipo con el detalle del reporte.
+2. Se envía un email al correo de contacto del equipo con el detalle del reporte. Si el email falla, el reporte queda guardado igual y el error se informa a Sentry.
 
 ## Variante — Reportar inmobiliaria
 
@@ -72,5 +72,5 @@ pending ──► reviewed ──► resolved
 - Diálogo de reporte: `src/components/features/Review/components/ReportDialog/` (y equivalente para real estate)
 - Motivos de reseña: `src/constants/report-review-reasons.constant.ts`
 - RPC de reporte: `report_review` (rate limit 3/hora, anti-duplicados)
-- API de email: `/api/report-review`, `/api/report-real-estate`, `/api/report-real-estate-review`
+- Email al equipo: `src/modules/moderation/infrastructure/notifications/resend-report-notifier.ts` (lo dispara el caso de uso tras guardar)
 - Moderación fuera de app: función `moderate_reports` (solo service_role)
