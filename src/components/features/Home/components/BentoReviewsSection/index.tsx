@@ -2,8 +2,8 @@
 
 import { LazyMotion, m, domAnimation, Variants } from 'framer-motion';
 import Link from 'next/link';
-import { MapPin, ThumbsUp, Quote } from 'lucide-react';
-import { StarRatingDisplay } from '@/components/common/StarRating';
+import { MapPin, ThumbsUp } from 'lucide-react';
+import { ReviewExcerptCard } from '@/components/common/ReviewExcerptCard';
 import { Badge } from '@/components/ui/badge';
 import { manrope, playfair } from '@/constants/fonts.constant';
 import { PagesUrls } from '@/enums';
@@ -34,50 +34,34 @@ const cardVariants: Variants = {
   },
 };
 
-interface ReviewCardProps {
+interface FeaturedReviewCardProps {
   review: FeaturedReview;
   className?: string;
 }
 
-const ReviewCard = ({ review, className }: ReviewCardProps) => {
-  return (
-    <m.article
-      variants={cardVariants}
-      whileHover={{
-        y: -6,
-        transition: { duration: 0.25, ease: 'easeOut' },
-      }}
-      className={cn(
-        'group relative flex flex-col rounded-2xl border border-zinc-200/50 dark:border-zinc-700/50  dark:bg-reviuy-gray-800/50 p-5 shadow-sm transition-all duration-300',
-        'hover:border-zinc-300/70 dark:hover:border-zinc-600/70 hover:shadow-lg',
-        className
-      )}
-    >
-      {/* Quote icon */}
-      <Quote className="absolute right-4 top-4 size-6 text-reviuy-gray-200 dark:text-reviuy-gray-600 transition-colors duration-300 group-hover:text-reviuy-gray-400 dark:group-hover:text-reviuy-gray-400" />
+const MotionReviewExcerptCard = m.create(ReviewExcerptCard);
 
-      <StarRatingDisplay rating={review.rating} showLabel={false} className="mb-3" />
-
-      <h3
-        className={`${manrope.className} mb-2 text-base font-semibold text-foreground line-clamp-2`}
+const FeaturedReviewCard = ({ review, className }: FeaturedReviewCardProps) => (
+  <MotionReviewExcerptCard
+    variants={cardVariants}
+    whileHover={{
+      y: -6,
+      transition: { duration: 0.25, ease: 'easeOut' },
+    }}
+    className={className}
+    rating={review.rating}
+    description={review.description}
+    title={
+      // El enlace cubre toda la tarjeta
+      <Link
+        href={PagesUrls.REVIEW_DETAILS.replace(':id', review.id)}
+        className="p-0 text-foreground after:absolute after:inset-0 after:rounded-2xl hover:bg-transparent"
       >
-        {/* El enlace cubre toda la tarjeta */}
-        <Link
-          href={PagesUrls.REVIEW_DETAILS.replace(':id', review.id)}
-          className="p-0 text-foreground after:absolute after:inset-0 after:rounded-2xl hover:bg-transparent"
-        >
-          {review.title}
-        </Link>
-      </h3>
-
-      <p
-        className={`${manrope.className} mb-4 flex-1 text-sm leading-relaxed text-muted-foreground line-clamp-3`}
-      >
-        {review.description}
-      </p>
-
-      {/* Footer */}
-      <div className="mt-auto flex items-center justify-between border-t border-reviuy-gray-200 dark:border-reviuy-gray-700 pt-4">
+        {review.title}
+      </Link>
+    }
+    footer={
+      <>
         <div className="flex flex-col">
           {review.location && (
             <span
@@ -93,10 +77,10 @@ const ReviewCard = ({ review, className }: ReviewCardProps) => {
           <span className="sr-only">Votos positivos:</span>
           {review.likes}
         </Badge>
-      </div>
-    </m.article>
-  );
-};
+      </>
+    }
+  />
+);
 
 // Una alta, dos chicas y una ancha
 const bentoClasses = ['sm:col-span-2 lg:col-span-1 lg:row-span-2', '', '', 'lg:col-span-2'];
@@ -157,7 +141,7 @@ export const BentoReviewsSection = ({ reviews }: FeaturedReviewsProps) => {
             )}
           >
             {reviews.map((review, i) => (
-              <ReviewCard
+              <FeaturedReviewCard
                 key={review.id}
                 review={review}
                 className={isBento ? bentoClasses[i] : undefined}
