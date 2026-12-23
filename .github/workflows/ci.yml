@@ -84,8 +84,11 @@ jobs:
       - name: Apply local migrations and seed data
         run: supabase db reset --local
 
-      # RLS, triggers y RPCs (pgTAP). Cada archivo corre en una transacción con
-      # ROLLBACK: no deja datos para el e2e.
+      - name: Lint database schema
+        run: supabase db lint --local --schema public --level warning --fail-on error
+
+      # RLS, triggers, RPCs y flujos de negocio (pgTAP). Cada archivo corre en una
+      # transacción con ROLLBACK: no deja datos para el e2e.
       - name: Run database tests
         run: supabase test db --local
 
