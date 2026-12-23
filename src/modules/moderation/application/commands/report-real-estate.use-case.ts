@@ -4,6 +4,7 @@ import type { UseCaseHandler } from '@/shared/kernel/contracts/use-case.contract
 import { reportRealEstateApiSchema, REPORT_MESSAGE_MAX_LENGTH } from '@/schemas/api-request.schema';
 import type { ReportActionResponse } from '../../domain';
 import { ModerationCommandBase } from './interfaces';
+import { notifyStoredReport } from './notify-stored-report';
 
 const reportRealEstateActionSchema = reportRealEstateApiSchema
   .omit({ realEstateName: true, message: true })
@@ -29,6 +30,15 @@ export const createReportRealEstateUseCase = (
 
     const payload = reportRealEstateActionSchema.parse(input);
 
-    return dependencies.repository.reportRealEstate(payload);
+    const result = await dependencies.repository.reportRealEstate(payload);
+
+    await notifyStoredReport(dependencies.notifier, result, {
+      type: 'real-estate',
+      targetId: payload.real_estate_id,
+      reason: payload.reason,
+      description: payload.description,
+    });
+
+    return result;
   };
 };

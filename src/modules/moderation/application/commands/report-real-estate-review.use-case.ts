@@ -7,6 +7,7 @@ import {
 } from '@/schemas/api-request.schema';
 import type { ReportActionResponse } from '../../domain';
 import { ModerationCommandBase } from './interfaces';
+import { notifyStoredReport } from './notify-stored-report';
 
 const reportRealEstateReviewActionSchema = reportRealEstateReviewApiSchema
   .omit({ realEstateReviewUuid: true, message: true })
@@ -32,6 +33,15 @@ export const createReportRealEstateReviewUseCase = (
 
     const payload = reportRealEstateReviewActionSchema.parse(input);
 
-    return dependencies.repository.reportRealEstateReview(payload);
+    const result = await dependencies.repository.reportRealEstateReview(payload);
+
+    await notifyStoredReport(dependencies.notifier, result, {
+      type: 'real-estate-review',
+      targetId: payload.review_id,
+      reason: payload.reason,
+      description: payload.description,
+    });
+
+    return result;
   };
 };

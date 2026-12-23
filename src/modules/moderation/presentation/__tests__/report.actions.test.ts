@@ -36,6 +36,7 @@ vi.mock('@/modules/moderation/application', () => ({
 
 vi.mock('@/modules/moderation/infrastructure', () => ({
   SupabaseModerationCommandRepository: vi.fn(),
+  ResendReportNotifier: vi.fn(),
 }));
 
 vi.mock('@/lib/errors', () => ({
