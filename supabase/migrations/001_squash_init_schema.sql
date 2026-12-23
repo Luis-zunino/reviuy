@@ -351,7 +351,7 @@ COMMENT on column public.reviews.created_at is 'Fecha de creación.';
 
 COMMENT on column public.reviews.updated_at is 'Fecha de última actualización (trigger).';
 
-COMMENT on column public.reviews.apartment_number is 'Número de apartamento (si aplica). Las vistas _public solo lo muestran al autor.';
+COMMENT on column public.reviews.apartment_number is 'Número de apartamento (opcional). Si el autor lo escribe es público; puede borrarlo al editar.';
 
 COMMENT on column public.reviews.real_estate_experience is 'Experiencia con la inmobiliaria (texto adicional). Opcional. Máximo 200 caracteres.';
 
@@ -2993,7 +2993,7 @@ BEGIN
   -- 4b. Normalizar campos opcionales vacíos a NULL (consistencia con create_review).
   -- Va antes de validar enums: '' significa "no tocar", no un valor inválido.
   -- Excepción: p_apartment_number '' BORRA el dato (NULL = no tocar), para que el
-  -- autor pueda retirar un dato que lo identifica.
+  -- autor pueda retirarlo de su reseña.
   IF p_property_type IS NOT NULL AND btrim(p_property_type) = '' THEN
     p_property_type := NULL;
   END IF;
@@ -4128,8 +4128,7 @@ select
   r.humidity,
   r.created_at,
   r.updated_at,
-  -- Privacidad: dirección + apartamento identifica al autor. Solo él lo ve.
-  case when r.user_id = auth.uid () then r.apartment_number end as apartment_number,
+  r.apartment_number,
   r.real_estate_experience,
   -- Flag para saber si es tu review (en vez de exponer user_id)
   coalesce((r.user_id = auth.uid ()), false) as is_mine
@@ -4169,8 +4168,7 @@ select
   r.humidity,
   r.created_at,
   r.updated_at,
-  -- Privacidad: dirección + apartamento identifica al autor. Solo él lo ve.
-  case when r.user_id = auth.uid () then r.apartment_number end as apartment_number,
+  r.apartment_number,
   r.real_estate_experience,
   -- Flag is_mine
   coalesce((r.user_id = auth.uid ()), false) as is_mine,
