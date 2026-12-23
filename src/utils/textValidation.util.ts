@@ -2,12 +2,32 @@ import { Filter } from 'bad-words';
 import { TextValidationIssue } from './types';
 import type { TextValidationResult } from './types';
 
+/** Repetida en la función SQL text_validation_error: si cambia, actualizar ambas. */
+export const SPANISH_BLOCKED_WORDS = [
+  'puta',
+  'puto',
+  'mierda',
+  'carajo',
+  'boludo',
+  'pelotudo',
+  'concha',
+  'verga',
+  'choto',
+  'pija',
+  'sorete',
+  'boba',
+  'bobo',
+  'pelotuda',
+];
+
 /**
  * Valida si el texto contiene malas palabras, números telefónicos o documentos
  */
 export class TextValidator {
   private readonly filter: Filter;
 
+  // Sin flag g: con g, RegExp.test() recuerda la posición entre llamadas y una
+  // instancia compartida deja pasar un texto de cada dos.
   // Regex para detectar números telefónicos uruguayos y formatos internacionales
   private readonly phonePatterns = [
     /\b0?9\d{7,8}\b/, // Celulares uruguayos: 091234567, 99123456
@@ -28,23 +48,7 @@ export class TextValidator {
     this.filter = new Filter();
 
     // Agregar palabras personalizadas en español si es necesario
-    this.filter.addWords(
-      'puta',
-      'puto',
-      'mierda',
-      'carajo',
-      'boludo',
-      'pelotudo',
-      'concha',
-      'verga',
-      'choto',
-      'pija',
-      'sorete',
-      'boba',
-      'bobo',
-      'pelotuda'
-      // Agregar más según necesites
-    );
+    this.filter.addWords(...SPANISH_BLOCKED_WORDS);
   }
 
   /**

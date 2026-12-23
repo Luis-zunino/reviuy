@@ -156,6 +156,16 @@ describe('backendReviewSchema', () => {
     expect(result.success).toBe(false);
   });
 
+  it.each(['title', 'description', 'real_estate_experience'])(
+    'rejects phone numbers in %s on every call',
+    (field) => {
+      const review = { ...validBackendReview, [field]: 'Consultas al 091234567 por la tarde' };
+
+      expect(backendReviewSchema.safeParse(review).success).toBe(false);
+      expect(backendReviewSchema.safeParse(review).success).toBe(false);
+    }
+  );
+
   it('fails with string latitude/longitude', () => {
     const result = backendReviewSchema.safeParse({
       ...validBackendReview,

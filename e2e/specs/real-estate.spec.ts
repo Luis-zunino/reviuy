@@ -5,7 +5,7 @@ import {
   getSupabaseClient as getAuthClient,
 } from '../helpers/auth.helper';
 
-const TEST_REAL_ESTATE_NAME = `E2E Test Inmobiliaria ${Date.now()}`;
+const TEST_REAL_ESTATE_NAME = `E2E Test Inmobiliaria ${Date.now().toString(36)}`;
 
 test.describe.serial('Real Estate — listado y detalle', () => {
   let realEstateId: string | null = null;

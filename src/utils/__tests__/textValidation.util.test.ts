@@ -1,4 +1,5 @@
 import { describe, expect, it, vi, beforeEach } from 'vitest';
+import { readFileSync } from 'node:fs';
 import { TextValidationIssue } from '../types';
 
 const mockIsProfane = vi.hoisted(() => vi.fn());
@@ -91,10 +92,23 @@ describe('TextValidator', () => {
     });
   });
 
+  it('keeps the SQL filter word list in sync', async () => {
+    const { SPANISH_BLOCKED_WORDS } = await import('../textValidation.util');
+    const sql = readFileSync('supabase/migrations/001_squash_init_schema.sql', 'utf8');
+
+    expect(sql).toContain(`'\\y(${SPANISH_BLOCKED_WORDS.join('|')})\\y'`);
+  });
+
   describe('hasPhoneNumber', () => {
     it('detects uruguayan mobile numbers', () => {
       expect(textValidator.hasPhoneNumber('091234567')).toBe(true);
       expect(textValidator.hasPhoneNumber('099123456')).toBe(true);
+    });
+
+    it('gives the same result on repeated calls', () => {
+      const results = [1, 2, 3].map(() => textValidator.hasPhoneNumber('Llamame al 091234567'));
+
+      expect(results).toEqual([true, true, true]);
     });
 
     it('detects international format', () => {

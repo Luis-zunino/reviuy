@@ -48,7 +48,7 @@ const TEST_ADDRESS = 'Av. Test 1234, Montevideo';
 const TEST_OSM_ID = 'N1234567890';
 const TEST_IMAGE_PATH = 'verify-services-test.png';
 const FAKE_UUID = '00000000-0000-0000-0000-000000000000';
-const TEST_REAL_ESTATE_NAME = `Inmobiliaria Test ${Date.now()}`;
+const TEST_REAL_ESTATE_NAME = `Inmobiliaria Test ${Date.now().toString(36)}`;
 
 let passCount = 0;
 let failCount = 0;
