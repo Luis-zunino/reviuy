@@ -30,7 +30,6 @@
 
 | Limitación | Impacto usuario | Esfuerzo estimado |
 |---|---|---|
-| Home usa datos de demostración (reseñas destacadas, stats, barrios) | Baja — credibilidad visual | Medio |
 | No hay paginación en reseñas de una dirección | Media — rendimiento con direcciones populares | Bajo |
 | Subida de imágenes existe en backend pero no en UI | Media — riqueza de reseñas | Medio |
 | No hay panel de moderación en la app | Media — workflow manual | Alto |
@@ -60,6 +59,7 @@ Estos ítems cierran brechas visibles y reducen deuda técnica.
 
 - **Prioridad**: P0
 - **Esfuerzo**: Medio (2-3 sprints)
+- **Estado**: Implementado en código (dic 2026). Tres RPCs públicas (migración 003) leídas en el servidor; la home queda cacheada y se refresca como mucho cada 5 minutos. El barrio se deduce de la dirección de Nominatim. Pendiente: medir la carga en producción.
 - **Beneficio**: La home pasa de demostración a producto real. Credibilidad.
 - **Alcance**:
   - Reemplazar reseñas destacadas hardcoded por query real al top de reseñas por votos
@@ -67,10 +67,10 @@ Estos ítems cierran brechas visibles y reducen deuda técnica.
   - Barrios más comentados: query de zonas con más actividad
   - Tips destacados: mantener estáticos (ya son datos del módulo `content`)
 - **Criterios de aceptación**:
-  - [ ] La home muestra reseñas reales ordenadas por votos
-  - [ ] Los contadores reflejan datos actuales de la DB
-  - [ ] Las zonas más comentadas se calculan desde datos reales
-  - [ ] Fallback a datos estáticos si la DB está vacía (cold start)
+  - [x] La home muestra reseñas reales ordenadas por votos
+  - [x] Los contadores reflejan datos actuales de la DB
+  - [x] Las zonas más comentadas se calculan desde datos reales
+  - [x] Si la DB está vacía o no responde, las secciones sin datos se ocultan (en vez de mostrar cifras de ejemplo)
   - [ ] Performance: home carga < 2s en producción
 - **Dependencias**: Ninguna
 
@@ -485,7 +485,7 @@ Estos ítems cierran brechas visibles y reducen deuda técnica.
 
 | Riesgo | Probabilidad | Impacto | Mitigación |
 |---|---|---|---|
-| Home con datos reales muestra DB vacía (cold start) | Alta | Medio | Fallback a datos estáticos cuando no hay datos suficientes |
+| Home con datos reales muestra DB vacía (cold start) | Alta | Medio | Las secciones sin datos se ocultan |
 | Imágenes generan costos de storage altos | Media | Bajo | Limitar a 5 por reseña, 5MB max, compresión con sharp |
 | Panel de moderación requiere sistema de roles | Alta | Alto | Definir schema de roles antes de empezar (Supabase Auth claims) |
 | Paginación rompe búsquedas existentes | Baja | Alto | Tests E2E antes y después |
