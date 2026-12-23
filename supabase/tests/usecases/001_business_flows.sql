@@ -27,9 +27,7 @@
 --     'Error al eliminar reseña' (EXCEPTION WHEN OTHERS externo).
 --   - update_review usa COALESCE(param, actual): NULL significa "no tocar", así
 --     que no se puede limpiar un campo opcional. Excepción: apartment_number, que
---     se borra con '' porque puede identificar al autor.
---   - apartment_number solo es visible para el autor en las vistas _public. Para
---     localizar una review ajena por apartamento hay que usar pg_temp.q().
+--     se borra con ''.
 --   - Los contadores de rating/review_count de una inmobiliaria se recalculan
 --     por trigger, no en vivo.
 --   - create_review devuelve un tipo compuesto (create_review_result), por eso
@@ -41,7 +39,7 @@ BEGIN;
 
 CREATE EXTENSION IF NOT EXISTS pgtap;
 
-SELECT plan(119);
+SELECT plan(116);
 
 -- =============================================================================
 -- HELPERS
@@ -278,7 +276,8 @@ SELECT pg_temp.as_user('22222222-2222-2222-2222-222222222222');
 SELECT pg_temp.clear_rl();
 SELECT is(
   (SELECT (public.update_review(
-      p_review_id => pg_temp.q($$SELECT id FROM public.reviews WHERE address_osm_id = 'R100001' AND apartment_number = 'A' AND deleted_at IS NULL$$)::uuid,
+      p_review_id => (SELECT id FROM public.reviews_public
+                       WHERE address_osm_id = 'R100001' AND apartment_number = 'A' LIMIT 1),
       p_title => ' hackeado'))->>'error'),
   'No tienes permisos para editar esta reseña',
   'update_review (B): no puede editar una review ajena');
@@ -689,7 +688,7 @@ SELECT throws_ok(
     SELECT id, 'https://cdn.example.com/reviews/R100001/' || id || '/1.jpg',
            'reviews/R100001/' || id || '/1.jpg', 0
     FROM public.reviews_public
-    WHERE id = pg_temp.q($$SELECT id FROM public.reviews WHERE address_osm_id = 'R100001' AND apartment_number = 'A' AND deleted_at IS NULL$$)::uuid$sql$,
+    WHERE address_osm_id = 'R100001' AND apartment_number = 'A'$sql$,
   '42501',
   'new row violates row-level security policy for table "review_images"',
   'review_images (B): no puede agregar imágenes a una review ajena');
@@ -765,7 +764,7 @@ SELECT is(
 SELECT pg_temp.as_user('33333333-3333-3333-3333-333333333333');
 SELECT is(
   (SELECT is_mine FROM public.reviews_public
-   WHERE id = pg_temp.q($$SELECT id FROM public.reviews WHERE address_osm_id = 'R100001' AND apartment_number = 'A' AND deleted_at IS NULL$$)::uuid),
+   WHERE address_osm_id = 'R100001' AND apartment_number = 'A' LIMIT 1),
   false, 'reviews_public: is_mine=false para un tercero (C)');
 
 SELECT is(
@@ -987,7 +986,8 @@ SELECT is(
 SELECT pg_temp.clear_rl();
 SELECT is(
   (public.report_review(
-      pg_temp.q($$SELECT id FROM public.reviews WHERE address_osm_id = 'R100001' AND apartment_number = 'A' AND deleted_at IS NULL$$)::uuid,
+      (SELECT id FROM public.reviews_public
+        WHERE address_osm_id = 'R100001' AND apartment_number = 'A' LIMIT 1),
       'Spam', repeat('x', 501)))->>'error',
   'El motivo admite hasta 200 caracteres y la descripción hasta 500',
   'report_review: rechaza descripción > 500 con mensaje explícito');
@@ -1032,7 +1032,7 @@ SELECT throws_ok(
   '42501', NULL, 'create_review: bloqueado para anon');
 
 -- =============================================================================
--- 17. PRIVACIDAD — el apartamento identifica al autor junto con la dirección
+-- 17. APARTAMENTO — opcional: si se escribe se publica, y el autor puede borrarlo
 -- =============================================================================
 SELECT pg_temp.as_user('11111111-1111-1111-1111-111111111111');
 SELECT pg_temp.clear_rl();
@@ -1051,27 +1051,11 @@ BEGIN
 END;
 $do$;
 
+SELECT pg_temp.as_anon();
 SELECT is(
   (SELECT string_agg(apartment_number, ',' ORDER BY apartment_number)
-   FROM public.reviews_public WHERE address_osm_id = 'R700001'),
-  'P1,P2', 'privacidad: el autor ve el apartamento de sus reseñas');
-
-SELECT pg_temp.as_user('22222222-2222-2222-2222-222222222222');
-SELECT results_eq(
-  $sql$SELECT count(*)::int, count(apartment_number)::int
-       FROM public.reviews_public WHERE address_osm_id = 'R700001'$sql$,
-  'VALUES (2, 0)', 'privacidad: reviews_public oculta el apartamento a terceros');
-
-SELECT pg_temp.as_anon();
-SELECT results_eq(
-  $sql$SELECT count(*)::int, count(apartment_number)::int
-       FROM public.reviews_with_votes_public WHERE address_osm_id = 'R700001'$sql$,
-  'VALUES (2, 0)', 'privacidad: reviews_with_votes_public oculta el apartamento a anon');
-
-SELECT results_eq(
-  $sql$SELECT count(*)::int, count(apartment_number)::int
-       FROM public.search_reviews_by_address('Calle Privada')$sql$,
-  'VALUES (2, 0)', 'privacidad: search_reviews_by_address oculta el apartamento a anon');
+   FROM public.reviews_with_votes_public WHERE address_osm_id = 'R700001'),
+  'P1,P2', 'apartamento: si el autor lo escribe, es público');
 
 SELECT pg_temp.as_user('11111111-1111-1111-1111-111111111111');
 SELECT public.update_review(
@@ -1084,9 +1068,10 @@ SELECT is(
 SELECT public.update_review(
   p_review_id => (SELECT id FROM public.reviews_public WHERE title = 'Privacidad P1'),
   p_apartment_number => ' ');
+SELECT pg_temp.as_anon();
 SELECT is(
   (SELECT apartment_number::text FROM public.reviews_public WHERE title = 'Privacidad P1'),
-  NULL::text, 'update_review: p_apartment_number vacío borra el apartamento');
+  NULL::text, 'update_review: p_apartment_number vacío borra el apartamento y deja de ser público');
 
 SELECT is(
   pg_temp.q($$SELECT count(*) FROM public.review_audit
