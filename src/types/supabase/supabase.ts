@@ -525,6 +525,27 @@ export type Database = {
           },
         ];
       };
+      storage_deletions: {
+        Row: {
+          created_at: string;
+          id: number;
+          not_before: string;
+          path: string;
+        };
+        Insert: {
+          created_at?: string;
+          id?: never;
+          not_before?: string;
+          path: string;
+        };
+        Update: {
+          created_at?: string;
+          id?: never;
+          not_before?: string;
+          path?: string;
+        };
+        Relationships: [];
+      };
       review_images: {
         Row: {
           created_at: string;

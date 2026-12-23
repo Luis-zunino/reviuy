@@ -50,6 +50,19 @@ describe('proxy', () => {
     vi.clearAllMocks();
   });
 
+  it('allows the R2 images origin in the CSP only when configured', async () => {
+    mockSession(null);
+    const getImgSrc = async () =>
+      (await run('/home')).headers.get('Content-Security-Policy')?.match(/img-src [^;]*/)?.[0];
+
+    vi.stubEnv('R2_PUBLIC_URL', 'https://img.example.com/bucket/');
+    expect(await getImgSrc()).toContain(' https://img.example.com');
+
+    vi.stubEnv('R2_PUBLIC_URL', '');
+    expect(await getImgSrc()).not.toContain('example.com');
+    vi.unstubAllEnvs();
+  });
+
   it('uses getClaims to read the session', async () => {
     mockSession(null);
 

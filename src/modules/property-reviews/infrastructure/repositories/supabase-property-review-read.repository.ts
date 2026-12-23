@@ -21,6 +21,7 @@ import type {
   GetReviewsNearbyOutput,
   PropertyReviewReadRepository,
 } from '../../domain';
+import { getReviewImageUrl } from '@/utils/getReviewImageUrl.util';
 import { normalizeSearchText } from '@/utils/normalizeSearchText.util';
 type SupabaseBrowserClient = typeof supabaseClient;
 
@@ -45,13 +46,29 @@ export class SupabasePropertyReviewReadRepository implements PropertyReviewReadR
     const { data, error } = await this.supabase
       .from('reviews_with_votes_public')
       .select(
-        '*,review_rooms:review_rooms(*),real_estates:real_estates_public(id, name, description, rating, review_count, created_at, updated_at, deleted_at, dislikes, likes, total_votes)'
+        '*,review_rooms:review_rooms(*),review_images:review_images(*),real_estates:real_estates_public(id, name, description, rating, review_count, created_at, updated_at, deleted_at, dislikes, likes, total_votes)'
       )
       .eq('id', reviewId)
+      // No por `order`: se repite después de quitar y agregar fotos.
+      .order('created_at', { referencedTable: 'review_images' })
       .single();
 
-    if (error) return null;
-    return data as GetReviewByIdOutput;
+    if (error) {
+      // Solo "no existe" (o un id que no es uuid) es null. Devolver null ante un fallo
+      // de red hacía pasar una edición por una reseña nueva.
+      if (error.code === 'PGRST116' || error.code === '22P02') return null;
+      throw handleSupabaseError(error);
+    }
+
+    const { review_images: images, ...review } = data;
+
+    return {
+      ...review,
+      review_images: (images ?? []).flatMap((image) => {
+        const url = getReviewImageUrl(image.path);
+        return url ? [{ ...image, url }] : [];
+      }),
+    } as GetReviewByIdOutput;
   }
 
   async getByUserId(): Promise<GetReviewsByUserIdOutput> {

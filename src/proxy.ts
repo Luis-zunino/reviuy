@@ -27,13 +27,22 @@ const matchesRoute = (pathname: string, patterns: RegExp[]) => {
   return patterns.some((pattern) => pattern.test(pathname));
 };
 
+/** Origen público del bucket de R2 donde se alojan las fotos de las reseñas. */
+const getImagesOrigin = () => {
+  try {
+    return new URL(process.env.R2_PUBLIC_URL ?? '').origin;
+  } catch {
+    return '';
+  }
+};
+
 const buildCsp = () => {
   const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL ?? '';
   return `
     default-src 'self';
     script-src 'self' 'unsafe-inline' https://apis.google.com https://va.vercel-scripts.com;
     style-src 'self' 'unsafe-inline';
-    img-src 'self' data: blob: https://placehold.co https://firebasestorage.googleapis.com https://lh3.googleusercontent.com https://*.tile.openstreetmap.org;
+    img-src 'self' data: blob: https://placehold.co https://firebasestorage.googleapis.com https://lh3.googleusercontent.com https://*.tile.openstreetmap.org ${getImagesOrigin()};
     font-src 'self' data:;
     connect-src 'self' ${supabaseUrl} https://*.supabase.co https://firebasestorage.googleapis.com https://vitals.vercel-insights.com https://nominatim.openstreetmap.org;
     object-src 'none';

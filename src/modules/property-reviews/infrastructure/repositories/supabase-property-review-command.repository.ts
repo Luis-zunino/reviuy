@@ -285,7 +285,8 @@ export class SupabasePropertyReviewCommandRepository implements PropertyReviewCo
       throw handleSupabaseError(deleteError);
     }
 
-    // Best-effort: un fallo en R2 no revierte el borrado ya confirmado en la base.
+    // Best-effort: un fallo en R2 no revierte el borrado ya confirmado en la base; el
+    // path queda en storage_deletions y lo reintenta el cron.
     await Promise.allSettled((images ?? []).map((image) => deleteImage(image.path)));
 
     return {

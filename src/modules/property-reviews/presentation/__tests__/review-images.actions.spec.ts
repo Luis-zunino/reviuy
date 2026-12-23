@@ -5,12 +5,18 @@ vi.mock('@/shared/auth/create-server-action-deps.util', () => ({
 }));
 
 const mockUpload = vi.hoisted(() => vi.fn());
+const mockGetUploadTarget = vi.hoisted(() => vi.fn());
 const mockDelete = vi.hoisted(() => vi.fn());
 const mockGetByReviewId = vi.hoisted(() => vi.fn());
 
 vi.mock('../../infrastructure/repositories/supabase-review-image.repository', () => {
   function SupabaseReviewImageRepository() {
-    return { upload: mockUpload, delete: mockDelete, getByReviewId: mockGetByReviewId };
+    return {
+      getUploadTarget: mockGetUploadTarget,
+      upload: mockUpload,
+      delete: mockDelete,
+      getByReviewId: mockGetByReviewId,
+    };
   }
   return { SupabaseReviewImageRepository };
 });
@@ -56,6 +62,7 @@ describe('uploadReviewImageAction', () => {
       filename: 'photo.webp',
       contentType: 'image/webp',
     });
+    mockGetUploadTarget.mockResolvedValue({ reviewId: 'review-1', osmId: 'N123', order: 2 });
     mockUpload.mockResolvedValue({ url: 'https://images.example.com/photo.webp' });
   });
 
@@ -64,12 +71,13 @@ describe('uploadReviewImageAction', () => {
     const formData = new FormData();
     formData.append('file', file);
 
-    const result = await uploadReviewImageAction('review-1', 'osm-123', formData);
+    const result = await uploadReviewImageAction('review-1', formData);
 
     expect(result).toEqual({ url: 'https://images.example.com/photo.webp' });
     expect(mockUpload).toHaveBeenCalledWith({
       reviewId: 'review-1',
-      osmId: 'osm-123',
+      osmId: 'N123',
+      order: 2,
       file: expect.any(Buffer),
       filename: 'photo.webp',
       contentType: 'image/webp',
@@ -88,7 +96,7 @@ describe('uploadReviewImageAction', () => {
     const formData = new FormData();
     formData.append('file', createMockFile());
 
-    await expect(uploadReviewImageAction('review-1', 'osm-123', formData)).rejects.toThrow(
+    await expect(uploadReviewImageAction('review-1', formData)).rejects.toThrow(
       'Debés iniciar sesión para subir imágenes.'
     );
     expect(mockUpload).not.toHaveBeenCalled();
@@ -97,7 +105,7 @@ describe('uploadReviewImageAction', () => {
   it('throws INVALID_INPUT when no file in form data', async () => {
     const formData = new FormData();
 
-    await expect(uploadReviewImageAction('review-1', 'osm-123', formData)).rejects.toThrow(
+    await expect(uploadReviewImageAction('review-1', formData)).rejects.toThrow(
       'No se recibió ningún archivo.'
     );
     expect(mockUpload).not.toHaveBeenCalled();
@@ -108,7 +116,7 @@ describe('uploadReviewImageAction', () => {
     const formData = new FormData();
     formData.append('file', file);
 
-    await expect(uploadReviewImageAction('review-1', 'osm-123', formData)).rejects.toThrow(
+    await expect(uploadReviewImageAction('review-1', formData)).rejects.toThrow(
       'Solo se permiten imágenes JPG, PNG o WebP.'
     );
     expect(mockUpload).not.toHaveBeenCalled();
@@ -120,8 +128,8 @@ describe('uploadReviewImageAction', () => {
     const formData = new FormData();
     formData.append('file', file);
 
-    await expect(uploadReviewImageAction('review-1', 'osm-123', formData)).rejects.toThrow(
-      'El archivo no puede superar los 15 MB.'
+    await expect(uploadReviewImageAction('review-1', formData)).rejects.toThrow(
+      'La imagen es demasiado pesada.'
     );
     expect(mockUpload).not.toHaveBeenCalled();
   });
@@ -137,9 +145,19 @@ describe('uploadReviewImageAction', () => {
     const formData = new FormData();
     formData.append('file', file);
 
-    await expect(uploadReviewImageAction('review-1', 'osm-123', formData)).rejects.toThrow(
+    await expect(uploadReviewImageAction('review-1', formData)).rejects.toThrow(
       'La imagen optimizada sigue siendo muy pesada.'
     );
+    expect(mockUpload).not.toHaveBeenCalled();
+  });
+
+  it('does not process the image when the review belongs to another user', async () => {
+    mockGetUploadTarget.mockRejectedValue(new Error('No tenés permiso'));
+    const formData = new FormData();
+    formData.append('file', createMockFile());
+
+    await expect(uploadReviewImageAction('review-1', formData)).rejects.toThrow('No tenés permiso');
+    expect(mockProcessImageForUpload).not.toHaveBeenCalled();
     expect(mockUpload).not.toHaveBeenCalled();
   });
 
@@ -153,9 +171,9 @@ describe('uploadReviewImageAction', () => {
     const formData = new FormData();
     formData.append('file', file);
 
-    await uploadReviewImageAction('review-1', 'osm-123', formData);
+    await uploadReviewImageAction('review-1', formData);
 
-    expect(rateLimit).toHaveBeenCalledWith('upload_review_image:user-1', 'write');
+    expect(rateLimit).toHaveBeenCalledWith('upload_review_image:user-1', 'review_image');
   });
 
   it('propagates rate limit errors', async () => {
@@ -168,7 +186,7 @@ describe('uploadReviewImageAction', () => {
     const formData = new FormData();
     formData.append('file', file);
 
-    await expect(uploadReviewImageAction('review-1', 'osm-123', formData)).rejects.toThrow(
+    await expect(uploadReviewImageAction('review-1', formData)).rejects.toThrow(
       'Rate limit exceeded'
     );
   });
@@ -179,9 +197,7 @@ describe('uploadReviewImageAction', () => {
     const formData = new FormData();
     formData.append('file', file);
 
-    await expect(uploadReviewImageAction('review-1', 'osm-123', formData)).rejects.toThrow(
-      'Upload failed'
-    );
+    await expect(uploadReviewImageAction('review-1', formData)).rejects.toThrow('Upload failed');
   });
 });
 
@@ -190,6 +206,17 @@ describe('deleteReviewImageAction', () => {
     vi.clearAllMocks();
     (createServerActionDeps as unknown as ReturnType<typeof vi.fn>).mockResolvedValue(mockDeps());
     mockDelete.mockResolvedValue({ success: true });
+  });
+
+  it('applies the rate limit per user', async () => {
+    const rateLimit = vi.fn().mockRejectedValue(new Error('Rate limit exceeded'));
+    vi.mocked(createServerActionDeps).mockResolvedValue(mockDeps({ rateLimit }) as never);
+
+    await expect(deleteReviewImageAction('image-1', 'review-1')).rejects.toThrow(
+      'Rate limit exceeded'
+    );
+    expect(rateLimit).toHaveBeenCalledWith('delete_review_image:user-1', 'review_image');
+    expect(mockDelete).not.toHaveBeenCalled();
   });
 
   it('deletes an image when authenticated', async () => {

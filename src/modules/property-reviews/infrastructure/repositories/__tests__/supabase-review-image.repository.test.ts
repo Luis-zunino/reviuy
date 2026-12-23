@@ -1,10 +1,11 @@
 import { describe, expect, it, vi, beforeEach } from 'vitest';
 import { SupabaseReviewImageRepository } from '../supabase-review-image.repository';
-import { uploadImage, deleteImage } from '@/lib/storage';
+import { uploadImage, deleteImage, reserveUpload } from '@/lib/storage';
 
 vi.mock('@/lib/storage', () => ({
   uploadImage: vi.fn(),
   deleteImage: vi.fn(),
+  reserveUpload: vi.fn(),
 }));
 
 const createMockBuilder = (...dataSequence: any[]) => {
@@ -65,130 +66,120 @@ describe('SupabaseReviewImageRepository', () => {
       path: 'reviews/N123/review-1/xxx.jpg',
     });
     vi.mocked(deleteImage).mockClear();
+    vi.mocked(uploadImage).mockClear();
+    vi.mocked(reserveUpload).mockReset().mockResolvedValue(undefined);
     vi.mocked(deleteImage).mockResolvedValue(undefined);
+  });
+
+  const createResultBuilder = (result: Record<string, unknown>) => {
+    const builder = createMockBuilder(null);
+    builder.then = (onfulfilled: any) =>
+      Promise.resolve({ data: null, error: null, ...result }).then(onfulfilled);
+    return builder;
+  };
+
+  describe('getUploadTarget', () => {
+    const ownReview = { id: 'review-1', is_mine: true, address_osm_id: 'N123' };
+
+    it.each([
+      [2, 2],
+      [null, 0],
+    ])('returns the review address and next order (count %s)', async (count, order) => {
+      mockSupabase.from
+        .mockReturnValueOnce(createMockBuilder(ownReview))
+        .mockReturnValueOnce(createResultBuilder({ count }));
+
+      await expect(repository.getUploadTarget({ reviewId: 'review-1' })).resolves.toEqual({
+        reviewId: 'review-1',
+        osmId: 'N123',
+        order,
+      });
+    });
+
+    it('throws NOT_FOUND when review does not exist', async () => {
+      mockSupabase.from.mockReturnValueOnce(createMockBuilder(null));
+
+      await expect(repository.getUploadTarget({ reviewId: 'review-1' })).rejects.toThrow(
+        'Reseña no encontrada'
+      );
+    });
+
+    it('throws FORBIDDEN when the review belongs to another user', async () => {
+      mockSupabase.from.mockReturnValueOnce(createMockBuilder({ ...ownReview, is_mine: false }));
+
+      await expect(repository.getUploadTarget({ reviewId: 'review-1' })).rejects.toThrow(
+        'No tenés permiso'
+      );
+    });
+
+    it('throws VALIDATION_ERROR when image limit exceeded', async () => {
+      mockSupabase.from
+        .mockReturnValueOnce(createMockBuilder(ownReview))
+        .mockReturnValueOnce(createResultBuilder({ count: 5 }));
+
+      await expect(repository.getUploadTarget({ reviewId: 'review-1' })).rejects.toThrow(
+        'límite máximo es 5'
+      );
+    });
+
+    it('throws INTERNAL_ERROR on count query error', async () => {
+      mockSupabase.from
+        .mockReturnValueOnce(createMockBuilder(ownReview))
+        .mockReturnValueOnce(createResultBuilder({ error: { message: 'Count error' } }));
+
+      await expect(repository.getUploadTarget({ reviewId: 'review-1' })).rejects.toThrow(
+        'Error al verificar el límite'
+      );
+    });
   });
 
   describe('upload', () => {
     const validInput = {
       reviewId: 'review-1',
       osmId: 'N123',
-      filename: 'photo.jpg',
+      order: 1,
+      filename: 'photo.webp',
       file: baseFile,
-      contentType: 'image/jpeg',
+      contentType: 'image/webp',
     };
 
-    it('uploads an image successfully', async () => {
-      const countBuilder = createMockBuilder(null);
-      const countResolve: any = { data: null, error: null, count: 0 };
-      countBuilder.then = (onfulfilled: any) => Promise.resolve(countResolve).then(onfulfilled);
-
-      const insertBuilder = createMockBuilder({
-        id: 'img-1',
-        url: 'https://r2.example.com/path/photo.jpg',
-        path: 'reviews/N123/review-1/xxx.jpg',
-        order: 0,
-      });
-      mockSupabase.from
-        .mockReturnValueOnce(createMockBuilder({ id: 'review-1', is_mine: true }))
-        .mockReturnValueOnce(countBuilder)
-        .mockReturnValueOnce(insertBuilder);
+    it('stores the file under the review path and saves the row', async () => {
+      const insertBuilder = createMockBuilder({ id: 'img-1' });
+      mockSupabase.from.mockReturnValueOnce(insertBuilder);
 
       const result = await repository.upload(validInput);
 
-      expect(result.success).toBe(true);
       expect(result.data!.id).toBe('img-1');
+      expect(uploadImage).toHaveBeenCalledWith(
+        expect.objectContaining({
+          path: expect.stringMatching(/^reviews\/N123\/review-1\/[^/]+\.webp$/),
+          contentType: 'image/webp',
+        })
+      );
+      expect(insertBuilder.insert).toHaveBeenCalledWith(
+        expect.objectContaining({ review_id: 'review-1', order: 1 })
+      );
     });
 
-    it('throws NOT_FOUND when review does not exist', async () => {
-      mockSupabase.from.mockReturnValueOnce(createMockBuilder(null));
+    it('reserves the path before uploading, and does not upload without it', async () => {
+      vi.mocked(reserveUpload).mockRejectedValueOnce(new Error('sin reserva'));
+      await expect(repository.upload(validInput)).rejects.toThrow('sin reserva');
+      expect(uploadImage).not.toHaveBeenCalled();
 
-      await expect(repository.upload(validInput)).rejects.toThrow('Reseña no encontrada');
+      mockSupabase.from.mockReturnValueOnce(createMockBuilder({ id: 'img-1' }));
+      await repository.upload(validInput);
+      const { path } = vi.mocked(uploadImage).mock.calls[0][0];
+      expect(reserveUpload).toHaveBeenLastCalledWith(path);
     });
 
-    it('throws VALIDATION_ERROR when image limit exceeded', async () => {
-      const countBuilder = createMockBuilder(null);
-      const countResolve: any = { data: null, error: null, count: 5 };
-      countBuilder.then = (onfulfilled: any) => Promise.resolve(countResolve).then(onfulfilled);
+    it('keeps the file when saving the row fails: the row may exist and the reservation expires', async () => {
+      mockSupabase.from.mockReturnValueOnce(
+        createResultBuilder({ error: { message: 'Insert failed' } })
+      );
 
-      mockSupabase.from
-        .mockReturnValueOnce(createMockBuilder({ id: 'review-1', is_mine: true }))
-        .mockReturnValueOnce(countBuilder);
-
-      await expect(repository.upload(validInput)).rejects.toThrow('límite máximo es 5');
-    });
-
-    it('throws INTERNAL_ERROR on count query error', async () => {
-      const countErrorBuilder = createMockBuilder(null);
-      countErrorBuilder.then = (onfulfilled: any) =>
-        Promise.resolve({ data: null, error: { message: 'Count error' } }).then(onfulfilled);
-
-      mockSupabase.from
-        .mockReturnValueOnce(createMockBuilder({ id: 'review-1', is_mine: true }))
-        .mockReturnValueOnce(countErrorBuilder);
-
-      await expect(repository.upload(validInput)).rejects.toThrow('Error al verificar el límite');
-    });
-
-    it('cleans up R2 file when DB insert fails', async () => {
-      const countBuilder = createMockBuilder(null);
-      const countResolve: any = { data: null, error: null, count: 0 };
-      countBuilder.then = (onfulfilled: any) => Promise.resolve(countResolve).then(onfulfilled);
-
-      const failedInsertBuilder = createMockBuilder(null);
-      failedInsertBuilder.then = (onfulfilled: any) =>
-        Promise.resolve({ data: null, error: { message: 'Insert failed' } }).then(onfulfilled);
-
-      mockSupabase.from
-        .mockReturnValueOnce(createMockBuilder({ id: 'review-1', is_mine: true }))
-        .mockReturnValueOnce(countBuilder)
-        .mockReturnValueOnce(failedInsertBuilder);
-
-      await expect(repository.upload(validInput)).rejects.toThrow();
-      expect(deleteImage).toHaveBeenCalled();
-    });
-
-    it('uploads a file without extension', async () => {
-      const countBuilder = createMockBuilder(null);
-      const countResolve: any = { data: null, error: null, count: 0 };
-      countBuilder.then = (onfulfilled: any) => Promise.resolve(countResolve).then(onfulfilled);
-
-      const insertBuilder = createMockBuilder({
-        id: 'img-noext',
-        url: 'https://r2.example.com/path/photo.jpg',
-        path: 'reviews/N123/review-1/xxx.jpg',
-        order: 0,
-      });
-      mockSupabase.from
-        .mockReturnValueOnce(createMockBuilder({ id: 'review-1', is_mine: true }))
-        .mockReturnValueOnce(countBuilder)
-        .mockReturnValueOnce(insertBuilder);
-
-      const result = await repository.upload({ ...validInput, filename: 'photo' });
-
-      expect(result.success).toBe(true);
-      expect(result.data!.id).toBe('img-noext');
-    });
-
-    it('uploads with null count', async () => {
-      const countBuilder = createMockBuilder(null);
-      const countResolve: any = { data: null, error: null, count: null };
-      countBuilder.then = (onfulfilled: any) => Promise.resolve(countResolve).then(onfulfilled);
-
-      const insertBuilder = createMockBuilder({
-        id: 'img-nullcount',
-        url: 'https://r2.example.com/path/photo.jpg',
-        path: 'reviews/N123/review-1/xxx.jpg',
-        order: 0,
-      });
-      mockSupabase.from
-        .mockReturnValueOnce(createMockBuilder({ id: 'review-1', is_mine: true }))
-        .mockReturnValueOnce(countBuilder)
-        .mockReturnValueOnce(insertBuilder);
-
-      const result = await repository.upload(validInput);
-
-      expect(result.success).toBe(true);
-      expect(result.data!.id).toBe('img-nullcount');
+      await expect(repository.upload(validInput)).rejects.toThrow('Error al guardar la imagen');
+      expect(reserveUpload).toHaveBeenCalled();
+      expect(deleteImage).not.toHaveBeenCalled();
     });
   });
 
@@ -205,6 +196,13 @@ describe('SupabaseReviewImageRepository', () => {
       expect(result.success).toBe(true);
       expect(mockBuilder.delete).toHaveBeenCalled();
       expect(deleteImage).toHaveBeenCalledWith('reviews/path/img.jpg');
+    });
+
+    it('succeeds when R2 fails: the path stays queued in storage_deletions', async () => {
+      mockSupabase.from.mockReturnValue(createMockBuilder([{ path: 'reviews/path/img.jpg' }]));
+      vi.mocked(deleteImage).mockRejectedValue(new Error('R2 down'));
+
+      await expect(repository.delete(validInput)).resolves.toMatchObject({ success: true });
     });
 
     it('throws NOT_FOUND when image does not exist', async () => {

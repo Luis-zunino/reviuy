@@ -2,6 +2,8 @@ import type { NextConfig } from 'next';
 import { withSentryConfig } from '@sentry/nextjs/config';
 
 const nextConfig: NextConfig = {
+  // El navegador arma la URL de las fotos con el mismo valor que usa el servidor.
+  env: { NEXT_PUBLIC_R2_PUBLIC_URL: process.env.R2_PUBLIC_URL ?? '' },
   images: {
     remotePatterns: [
       {
@@ -44,6 +46,8 @@ const nextConfig: NextConfig = {
   experimental: {
     // Mantener actualizaciones de Next.js guiadas por parches de seguridad
     agentUpgrade: 'security',
+    // Fotos de reseñas: llegan comprimidas (MAX_INPUT_FILE_SIZE_BYTES). Vercel corta en ~4,5 MB.
+    serverActions: { bodySizeLimit: '4mb' },
   },
 
   // Headers para seguridad y rendimiento

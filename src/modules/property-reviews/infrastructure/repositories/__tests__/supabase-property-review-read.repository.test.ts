@@ -86,7 +86,50 @@ describe('SupabasePropertyReviewReadRepository', () => {
 
       const result = await repository.getById({ reviewId: 'r1' });
 
-      expect(result).toEqual(mockReview);
+      expect(result).toEqual({ ...mockReview, review_images: [] });
+    });
+
+    it('builds image urls from the path, ignoring the stored url', async () => {
+      vi.stubEnv('NEXT_PUBLIC_R2_PUBLIC_URL', 'https://img.example.com');
+      mockSupabaseClient.from.mockReturnValue(
+        createMockBuilder({
+          ...mockReview,
+          review_images: [{ id: 'i1', path: 'reviews/N1/r1/a.webp', url: 'https://evil.com/x' }],
+        })
+      );
+
+      const result = await repository.getById({ reviewId: 'r1' });
+
+      expect(result?.review_images).toEqual([
+        {
+          id: 'i1',
+          path: 'reviews/N1/r1/a.webp',
+          url: 'https://img.example.com/reviews/N1/r1/a.webp',
+        },
+      ]);
+      vi.unstubAllEnvs();
+    });
+
+    it('sorts images by upload date only', async () => {
+      mockBuilder = createMockBuilder(mockReview);
+      mockSupabaseClient.from.mockReturnValue(mockBuilder);
+
+      await repository.getById({ reviewId: 'r1' });
+
+      expect(mockBuilder.order).toHaveBeenCalledExactlyOnceWith('created_at', {
+        referencedTable: 'review_images',
+      });
+    });
+
+    it('throws on failures other than "not found"', async () => {
+      const errorBuilder = createMockBuilder(null);
+      errorBuilder.then = (onfulfilled: any) =>
+        Promise.resolve({ data: null, error: { message: 'fetch failed', code: '' } }).then(
+          onfulfilled
+        );
+      mockSupabaseClient.from.mockReturnValue(errorBuilder);
+
+      await expect(repository.getById({ reviewId: 'r1' })).rejects.toThrow();
     });
 
     it('returns null when not found (single error)', async () => {

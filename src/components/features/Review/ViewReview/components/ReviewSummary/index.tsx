@@ -18,6 +18,7 @@ import { translateComfort } from '@/utils/translateComfort.util';
 import { translateHumidity } from '@/utils/translateHumidity.util';
 import { translatePropertyType } from '@/utils/translatePropertyType.util';
 import { translateRoomType } from '@/utils/translateRoomType.util';
+import { ReviewGallery } from '../ReviewGallery';
 import { useReportReviewButton } from './hooks';
 import { ReportDialog } from '@/components/common/ReportDialog';
 
@@ -57,6 +58,9 @@ export const ReviewSummary = ({ review }: ReviewSummaryProps) => {
           </div>
         </CardContent>
       </Card>
+
+      <ReviewGallery images={review.review_images} />
+
       <Card className="shadow-sm border-border/50">
         <CardHeader className="pb-4">
           <CardTitle className="text-xl font-bold text-foreground">Valoración</CardTitle>
