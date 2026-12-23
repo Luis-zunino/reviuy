@@ -4,6 +4,7 @@ import type { UseCaseHandler } from '@/shared/kernel/contracts/use-case.contract
 import { reportReviewApiSchema, REPORT_MESSAGE_MAX_LENGTH } from '@/schemas/api-request.schema';
 import type { ReportActionResponse } from '../../domain';
 import { ModerationCommandBase } from './interfaces';
+import { notifyStoredReport } from './notify-stored-report';
 
 const reportReviewActionSchema = reportReviewApiSchema
   .omit({ reviewUuid: true, message: true })
@@ -29,6 +30,15 @@ export const createReportReviewUseCase = (
 
     const payload = reportReviewActionSchema.parse(input);
 
-    return dependencies.repository.reportReview(payload);
+    const result = await dependencies.repository.reportReview(payload);
+
+    await notifyStoredReport(dependencies.notifier, result, {
+      type: 'review',
+      targetId: payload.review_id,
+      reason: payload.reason,
+      description: payload.description,
+    });
+
+    return result;
   };
 };

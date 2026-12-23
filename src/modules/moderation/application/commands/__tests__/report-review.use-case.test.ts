@@ -12,6 +12,8 @@ vi.mock('@/shared/auth/assert-authenticated.util', () => ({
   }),
 }));
 
+vi.mock('@sentry/nextjs', () => ({ captureException: vi.fn() }));
+
 describe('createReportReviewUseCase', () => {
   const validInput = {
     review_id: '550e8400-e29b-41d4-a716-446655440000',
@@ -21,6 +23,7 @@ describe('createReportReviewUseCase', () => {
 
   it('rejects when user is not authenticated', async () => {
     const useCase = createReportReviewUseCase({
+      notifier: { notify: vi.fn() },
       getCurrentUserId: vi.fn().mockResolvedValue(null),
       rateLimit: vi.fn(),
       repository: {
@@ -35,6 +38,7 @@ describe('createReportReviewUseCase', () => {
 
   it('rejects when rate limit throws', async () => {
     const useCase = createReportReviewUseCase({
+      notifier: { notify: vi.fn() },
       getCurrentUserId: vi.fn().mockResolvedValue('user-1'),
       rateLimit: vi.fn().mockRejectedValue(new Error('Rate limit')),
       repository: {
@@ -49,6 +53,7 @@ describe('createReportReviewUseCase', () => {
 
   it('throws ZodError on invalid input', async () => {
     const useCase = createReportReviewUseCase({
+      notifier: { notify: vi.fn() },
       getCurrentUserId: vi.fn().mockResolvedValue('user-1'),
       rateLimit: vi.fn().mockResolvedValue(undefined),
       repository: {
@@ -73,6 +78,7 @@ describe('createReportReviewUseCase', () => {
     const rateLimit = vi.fn().mockResolvedValue(undefined);
 
     const useCase = createReportReviewUseCase({
+      notifier: { notify: vi.fn() },
       getCurrentUserId: vi.fn().mockResolvedValue('user-1'),
       rateLimit,
       repository,
@@ -95,6 +101,7 @@ describe('createReportReviewUseCase', () => {
     };
 
     const useCase = createReportReviewUseCase({
+      notifier: { notify: vi.fn() },
       getCurrentUserId: vi.fn().mockResolvedValue('user-1'),
       rateLimit: vi.fn().mockResolvedValue(undefined),
       repository,

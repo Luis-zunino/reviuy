@@ -9,7 +9,7 @@ export const ReportReviewTemplate: React.FC<Readonly<ReportReviewTemplateProps>>
   loginEmail,
 }) => (
   <ReportTemplate
-    reportedBy="a la opinion de la inmobiliaria"
+    reportedBy="la reseña de una dirección"
     reportedItem={reviewUuid}
     reason={reason}
     message={message}
