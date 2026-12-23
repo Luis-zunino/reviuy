@@ -2,6 +2,7 @@
 
 import { LazyMotion, m, domAnimation } from 'framer-motion';
 import { Shield, ArrowRight } from 'lucide-react';
+import { buttonVariants } from '@/components/ui/button';
 import { manrope, playfair } from '@/constants/fonts.constant';
 import { cn } from '@/lib/utils/cn';
 import Link from 'next/link';
@@ -48,8 +49,9 @@ export const PrivacySection = () => {
               <Link
                 href={PagesUrls.PRIVACY_POLICY}
                 className={cn(
+                  buttonVariants({ variant: 'outline' }),
                   manrope.className,
-                  'group inline-flex shrink-0 items-center gap-2 rounded-xl border border-reviuy-gray-300 dark:border-reviuy-gray-600 dark:bg-reviuy-gray-800 px-5 py-2.5 text-sm font-semibold text-foreground shadow-sm transition-all hover:border-reviuy-gray-400 dark:hover:border-reviuy-gray-500 hover:shadow-md'
+                  'group shrink-0'
                 )}
               >
                 Política de privacidad
