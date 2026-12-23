@@ -40,7 +40,8 @@ export const formatDataToBackend = (data: FormReviewSchema): CreatePropertyRevie
     humidity: normalizeOptionalText(data.humidity),
     real_estate_id: normalizeOptionalUuid(data.real_estate_id),
     real_estate_experience: normalizeOptionalText(data.real_estate_experience),
-    apartment_number: normalizeOptionalText(data.apartment_number),
+    // '' se envía tal cual: al editar, la RPC lo interpreta como "borrar el dato"
+    apartment_number: data.apartment_number?.trim(),
     review_rooms: data.review_rooms?.map((room) => {
       return {
         room_type: room.room_type ?? null,

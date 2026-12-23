@@ -40,6 +40,6 @@ describe('formatDataToBackend', () => {
     expect(result.summer_comfort).toBeUndefined();
     expect(result.humidity).toBeUndefined();
     expect(result.real_estate_experience).toBeUndefined();
-    expect(result.apartment_number).toBeUndefined();
+    expect(result.apartment_number).toBe('');
   });
 });

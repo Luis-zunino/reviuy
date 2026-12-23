@@ -49,6 +49,7 @@ Validaciones automáticas sobre los textos libres: se bloquean datos personales,
 |---|---|
 | Una sola reseña por usuario y dirección | Prevenida en la UI antes de entrar al formulario y reforzada en base de datos. Error: *"Ya has publicado una reseña para esta propiedad…"* |
 | Límite anti-spam | Máximo 5 publicaciones por usuario cada 10 segundos |
+| Apartamento privado | El número de apartamento solo lo ve el autor, que puede borrarlo al editar. Al eliminar la cuenta se quita de sus reseñas |
 | Contenido sin datos personales | Bloqueo automático de teléfonos, documentos, etc. |
 | Imágenes | El backend soporta subida (JPG/PNG/WebP hasta 15 MB, reprocesadas), pero hoy **no hay campo visible** para hacerlo |
 
