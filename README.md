@@ -111,7 +111,7 @@ Estado actual resumido:
 
 - property-reviews y real-estates ya operan con commands, queries y repositorios propios
 - addresses ya es owner de la busqueda por nombre y del detalle de direccion
-- moderation ya centraliza reportes conectados a server actions y API routes
+- moderation ya centraliza reportes via server actions, con aviso por email al equipo
 - profiles ya centraliza auth, session, delete-account, reseñas propias y favoritos del usuario
 - content ya centraliza el flujo de contacto
 - content tambien concentra el dataset estático de tips en src/modules/content/data/

@@ -2,7 +2,6 @@ import {
   useHasUserReportedRealEstate,
   useReportRealEstate,
 } from '@/modules/real-estates/presentation';
-import { useSendReportRealEstateMessage } from '@/modules/moderation/presentation';
 import React, { useState } from 'react';
 import { validateText } from '@/utils/textValidation.util';
 import { toast } from 'sonner';
@@ -15,7 +14,6 @@ export const useReportRealEstateButton = (props: UseReportRealEstateButtonProps)
   const [description, setDescription] = useState('');
 
   const { mutateAsync, isPending } = useReportRealEstate();
-  const { mutateAsync: sendMessage } = useSendReportRealEstateMessage();
   const { data: hasReported } = useHasUserReportedRealEstate(realEstate?.id ?? undefined);
 
   const reportReasons = [
@@ -50,17 +48,12 @@ export const useReportRealEstateButton = (props: UseReportRealEstateButtonProps)
         description: description.trim() || undefined,
       },
       {
-        onSuccess: async ({ success, message, error }) => {
+        onSuccess: ({ success, message, error }) => {
           if (success) {
             toast.success(message || 'Reporte enviado');
             setIsOpen(false);
             setSelectedReason('');
             setDescription('');
-            await sendMessage({
-              reason: selectedReason,
-              message: description,
-              realEstateName: realEstate?.name ?? '',
-            });
           } else {
             toast.error(error || 'Error al enviar el reporte');
           }

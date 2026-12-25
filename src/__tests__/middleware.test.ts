@@ -110,7 +110,7 @@ describe('proxy', () => {
     mockSession({ sub: 'user-1', user_metadata: {} });
 
     const post = await run('/home', { method: 'POST' });
-    const api = await run('/api/report-review');
+    const api = await run('/api/contact');
 
     expect(post.headers.get('location')).toBeNull();
     expect(api.headers.get('location')).toBeNull();

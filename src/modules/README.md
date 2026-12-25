@@ -41,7 +41,7 @@ Estado consolidado a marzo de 2026:
 - property-reviews migrado en comandos y lecturas principales
 - real-estates migrado en comandos y lecturas principales
 - addresses activo para busqueda por nombre y detalle de direccion
-- moderation activo para reportes desde server actions y API routes
+- moderation activo para reportes desde server actions
 - profiles activo para auth, session, delete-account, reseñas propias y favoritos
 - content activo para el flujo de contacto
 
@@ -55,7 +55,7 @@ La migracion sigue siendo incremental: nuevos slices deben nacer aqui y los entr
 | addresses        | activo  | busqueda por nombre y detalle de direccion                     |
 | property-reviews | activo  | commands y lecturas principales de reseñas                     |
 | real-estates     | activo  | commands y lecturas principales de inmobiliarias y sus reseñas |
-| moderation       | activo  | reportes desde actions y API routes                            |
+| moderation       | activo  | reportes desde server actions, con aviso por email             |
 | profiles         | activo  | auth, session, delete-account, reseñas propias y favoritos     |
 | content          | parcial | contacto implementado; FAQ, tips e institucional pendientes    |
 
@@ -75,7 +75,6 @@ Migraciones ya consolidadas:
 - src/shared/auth/useAuthMutation.hook.ts como helper compartido para mutaciones autenticadas
 - src/modules/content/presentation/useSendContactMessage.hook.ts para contacto
 - src/modules/content/data/tips.mock.ts para tips y contenido estatico del dominio
-- src/modules/moderation/presentation/useSendReport\*.hook.ts para reportes
 - src/modules/real-estates/presentation/toggleFavoriteRealEstate.hook.ts y useInfiniteRealEstates.hook.ts
 - src/modules/property-reviews/presentation/useToggleFavoriteReview.hook.ts
 - src/constants/queryKeys.constants.ts para query keys compartidas entre modulos

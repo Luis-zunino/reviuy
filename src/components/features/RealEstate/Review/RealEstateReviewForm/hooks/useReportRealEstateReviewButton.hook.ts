@@ -2,7 +2,6 @@ import {
   useHasUserReportedRealEstateReview,
   useReportRealEstateReview,
 } from '@/modules/real-estates/presentation';
-import { useSendReportRealEstateReviewMessage } from '@/modules/moderation/presentation';
 import React, { useState } from 'react';
 import { validateText } from '@/utils/textValidation.util';
 import { toast } from 'sonner';
@@ -16,7 +15,6 @@ export const useReportRealEstateReviewButton = (props: UseReportRealEstateReview
   const [description, setDescription] = useState('');
 
   const { mutateAsync, isPending } = useReportRealEstateReview();
-  const { mutateAsync: sendMessage } = useSendReportRealEstateReviewMessage();
   const { data: hasReported } = useHasUserReportedRealEstateReview(review?.id ?? '');
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -42,14 +40,9 @@ export const useReportRealEstateReviewButton = (props: UseReportRealEstateReview
         description: description.trim(),
       },
       {
-        onSuccess: async ({ success, message, error }) => {
+        onSuccess: ({ success, message, error }) => {
           if (success) {
             toast.success(message || 'Reporte enviado');
-            await sendMessage({
-              reason: selectedReason,
-              message: description,
-              realEstateReviewUuid: review.id ?? '',
-            });
             setIsOpen(false);
             setSelectedReason('');
             setDescription('');

@@ -1,5 +1,5 @@
 import { RateLimitType } from '@/lib/redis';
-import { ModerationCommandRepository } from '@/modules/moderation/domain';
+import { ModerationCommandRepository, ReportNotifier } from '@/modules/moderation/domain';
 
 /**
  * Interfaz base para inyectar dependencias en comandos de moderación.
@@ -28,4 +28,9 @@ export interface ModerationCommandBase {
    * Maneja la persistencia y lógica de dominio relacionada con reportes y acciones.
    */
   repository: ModerationCommandRepository;
+
+  /**
+   * Avisa al equipo de moderación cuando un reporte queda guardado.
+   */
+  notifier: ReportNotifier;
 }

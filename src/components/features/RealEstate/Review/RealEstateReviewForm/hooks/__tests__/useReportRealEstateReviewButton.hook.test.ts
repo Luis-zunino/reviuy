@@ -1,21 +1,17 @@
 // @vitest-environment jsdom
 import { renderHook, act } from '@testing-library/react';
+import { toast } from 'sonner';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { useReportRealEstateReviewButton } from '../useReportRealEstateReviewButton.hook';
 
-const { mockMutateAsync, mockSendMessage, mockValidateText } = vi.hoisted(() => ({
+const { mockMutateAsync, mockValidateText } = vi.hoisted(() => ({
   mockMutateAsync: vi.fn(),
-  mockSendMessage: vi.fn(),
   mockValidateText: vi.fn(),
 }));
 
 vi.mock('@/modules/real-estates/presentation', () => ({
   useReportRealEstateReview: vi.fn(() => ({ mutateAsync: mockMutateAsync, isPending: false })),
   useHasUserReportedRealEstateReview: vi.fn(() => ({ data: false })),
-}));
-
-vi.mock('@/modules/moderation/presentation', () => ({
-  useSendReportRealEstateReviewMessage: vi.fn(() => ({ mutateAsync: mockSendMessage })),
 }));
 
 vi.mock('@/utils/textValidation.util', () => ({
@@ -45,7 +41,7 @@ describe('useReportRealEstateReviewButton', () => {
     expect(result.current.reportReasons).toBeDefined();
   });
 
-  it('ejecuta mutateAsync y sendMessage al enviar exitosamente', async () => {
+  it('ejecuta mutateAsync al enviar exitosamente', async () => {
     mockMutateAsync.mockImplementation((_data: any, { onSuccess }: any) => {
       onSuccess({ success: true, message: 'Reporte enviado' });
     });
@@ -72,11 +68,6 @@ describe('useReportRealEstateReviewButton', () => {
       }),
       expect.any(Object)
     );
-    expect(mockSendMessage).toHaveBeenCalledWith({
-      reason: 'fake',
-      message: 'Review falsa',
-      realEstateReviewUuid: 'review-1',
-    });
     expect(result.current.isOpen).toBe(false);
   });
 
@@ -97,7 +88,8 @@ describe('useReportRealEstateReviewButton', () => {
       await result.current.onSubmit({ preventDefault: vi.fn() } as any);
     });
 
-    expect(mockSendMessage).not.toHaveBeenCalled();
+    expect(toast.success).not.toHaveBeenCalled();
+    expect(toast.error).toHaveBeenCalled();
   });
 
   it('resetea estado al cancelar', () => {
