@@ -75,3 +75,5 @@ opencode.json
 rigorkit
 .env.e2e
 penpot-mcp
+
+docs/decisions/
