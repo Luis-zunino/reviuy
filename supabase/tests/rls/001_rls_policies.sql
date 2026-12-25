@@ -438,11 +438,14 @@ SELECT is(
     ORDER BY 1
   ),
   ARRAY[
+    'get_featured_reviews',
+    'get_home_stats',
     'get_real_estate_review_vote_counts',
     'get_real_estate_vote_counts',
     'get_real_estates_paginated',
     'get_review_vote_counts',
     'get_reviews_paginated',
+    'get_top_review_zones',
     'search_reviews_by_address',
     'search_reviews_nearby'
   ],

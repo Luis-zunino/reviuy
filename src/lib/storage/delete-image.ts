@@ -14,6 +14,8 @@ export async function deleteImage(path: string): Promise<void> {
     new DeleteObjectCommand({
       Bucket: bucketName,
       Key: path,
-    })
+    }),
+    // Sin tope, un R2 que no responde colgaría la acción del usuario o el cron.
+    { abortSignal: AbortSignal.timeout(10_000) }
   );
 }

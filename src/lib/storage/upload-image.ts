@@ -30,7 +30,11 @@ export async function uploadImage(input: UploadImageInput): Promise<UploadImageR
       Key: input.path,
       Body: input.file,
       ContentType: input.contentType,
-    })
+      // Un día, no "immutable": una foto borrada no debe seguir mucho tiempo en caché.
+      CacheControl: 'public, max-age=86400',
+    }),
+    // Sin tope, un R2 que no responde dejaría el formulario bloqueado.
+    { abortSignal: AbortSignal.timeout(25_000) }
   );
 
   const url = `${publicUrl.replace(/\/$/, '')}/${input.path}`;

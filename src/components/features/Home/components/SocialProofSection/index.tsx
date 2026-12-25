@@ -1,35 +1,11 @@
 'use client';
 
 import { LazyMotion, m, domAnimation, Variants } from 'framer-motion';
-import { Star, Building2, Users, Shield } from 'lucide-react';
+import { Star, Building2, MapPin } from 'lucide-react';
 import { manrope, playfair } from '@/constants/fonts.constant';
+import type { SocialProofSectionProps } from '../../types';
 
-const stats = [
-  {
-    icon: Star,
-    value: '2,500+',
-    label: 'Reseñas verificadas',
-    color: 'text-reviuy-gray-500',
-  },
-  {
-    icon: Building2,
-    value: '850+',
-    label: 'Edificios registrados',
-    color: 'text-reviuy-gray-600',
-  },
-  {
-    icon: Users,
-    value: '5,000+',
-    label: 'Inquilinos activos',
-    color: 'text-reviuy-gray-500',
-  },
-  {
-    icon: Shield,
-    value: '100%',
-    label: 'Datos protegidos',
-    color: 'text-reviuy-gray-700',
-  },
-];
+const numberFormat = new Intl.NumberFormat('es-UY');
 
 const containerVariants = {
   hidden: { opacity: 0 },
@@ -58,7 +34,13 @@ const itemVariants: Variants = {
  * Social Proof Section - Displays platform statistics
  * Clean, minimalist design with subtle animations
  */
-export const SocialProofSection = () => {
+export const SocialProofSection = ({ stats }: SocialProofSectionProps) => {
+  const items = [
+    { icon: Star, value: stats.reviewCount, label: 'Reseñas publicadas' },
+    { icon: MapPin, value: stats.addressCount, label: 'Direcciones con reseñas' },
+    { icon: Building2, value: stats.realEstateCount, label: 'Inmobiliarias registradas' },
+  ].filter((item) => item.value > 0);
+
   return (
     <LazyMotion features={domAnimation}>
       <section className="py-16 md:py-24">
@@ -73,9 +55,7 @@ export const SocialProofSection = () => {
             <h2 className={`${playfair.className} text-2xl font-semibold  md:text-3xl`}>
               La confianza de la comunidad
             </h2>
-            <p className={`${manrope.className} mt-3`}>
-              Miles de uruguayos ya comparten sus experiencias
-            </p>
+            <p className={`${manrope.className} mt-3`}>Lo que ya se compartió en ReviUy</p>
           </m.div>
 
           <m.div
@@ -83,9 +63,9 @@ export const SocialProofSection = () => {
             initial="hidden"
             whileInView="visible"
             viewport={{ once: true, margin: '-50px' }}
-            className="grid grid-cols-2 gap-4 md:grid-cols-4 md:gap-6"
+            className="grid gap-4 sm:auto-cols-fr sm:grid-flow-col md:gap-6"
           >
-            {stats.map((stat) => (
+            {items.map((stat) => (
               <m.div
                 key={stat.label}
                 variants={itemVariants}
@@ -95,10 +75,10 @@ export const SocialProofSection = () => {
                 <div
                   className={`mb-4 rounded-xl p-3 transition-transform duration-300 group-hover:scale-110`}
                 >
-                  <stat.icon className={`size-6 ${stat.color}`} />
+                  <stat.icon className="size-6 text-reviuy-gray-500" />
                 </div>
                 <span className={`${playfair.className} text-2xl font-bold  md:text-3xl`}>
-                  {stat.value}
+                  {numberFormat.format(stat.value)}
                 </span>
                 <span className={`${manrope.className} mt-1 text-center text-sm`}>
                   {stat.label}

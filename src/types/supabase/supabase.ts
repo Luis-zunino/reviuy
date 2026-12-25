@@ -525,6 +525,27 @@ export type Database = {
           },
         ];
       };
+      storage_deletions: {
+        Row: {
+          created_at: string;
+          id: number;
+          not_before: string;
+          path: string;
+        };
+        Insert: {
+          created_at?: string;
+          id?: never;
+          not_before?: string;
+          path: string;
+        };
+        Update: {
+          created_at?: string;
+          id?: never;
+          not_before?: string;
+          path?: string;
+        };
+        Relationships: [];
+      };
       review_images: {
         Row: {
           created_at: string;
@@ -1183,6 +1204,26 @@ export type Database = {
           isSetofReturn: true;
         };
       };
+      get_featured_reviews: {
+        Args: { p_limit?: number };
+        Returns: {
+          description: string;
+          id: string;
+          likes: number;
+          rating: number;
+          region: string | null;
+          title: string;
+          zone: string | null;
+        }[];
+      };
+      get_home_stats: {
+        Args: never;
+        Returns: {
+          address_count: number;
+          real_estate_count: number;
+          review_count: number;
+        }[];
+      };
       get_real_estate_review_by_user: {
         Args: { p_real_estate_id: string };
         Returns: {
@@ -1311,6 +1352,16 @@ export type Database = {
           isOneToOne: false;
           isSetofReturn: true;
         };
+      };
+      get_top_review_zones: {
+        Args: { p_limit?: number };
+        Returns: {
+          avg_zone_rating: number | null;
+          latest_review_title: string;
+          region: string;
+          review_count: number;
+          zone: string;
+        }[];
       };
       get_user_real_estate_vote: {
         Args: { p_real_estate_id: string };

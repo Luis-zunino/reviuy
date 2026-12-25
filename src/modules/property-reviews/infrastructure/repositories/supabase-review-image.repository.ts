@@ -1,9 +1,11 @@
 import { randomUUID } from 'node:crypto';
+import { MAX_IMAGES_PER_REVIEW } from '@/constants/review-images.constants';
 import { createError } from '@/lib/errors';
-import { uploadImage, deleteImage } from '@/lib/storage';
+import { uploadImage, deleteImage, reserveUpload } from '@/lib/storage';
 import type { createSupabaseServerClient } from '@/lib/supabase/server';
 import type {
   ReviewImageRepository,
+  ReviewImageUploadTarget,
   UploadReviewImageInput,
   UploadReviewImageResult,
   DeleteReviewImageInput,
@@ -13,18 +15,20 @@ import type {
   ReviewImage,
 } from '../../domain';
 
-const MAX_IMAGES_PER_REVIEW = 5;
-
 type SupabaseServerClient = Awaited<ReturnType<typeof createSupabaseServerClient>>;
 
 export class SupabaseReviewImageRepository implements ReviewImageRepository {
   constructor(private readonly supabase: SupabaseServerClient) {}
 
-  async upload(input: UploadReviewImageInput): Promise<UploadReviewImageResult> {
+  /**
+   * Verifica dueño y límite. Va separado de `upload` para rechazar pedidos ajenos
+   * antes de gastar CPU procesando la imagen.
+   */
+  async getUploadTarget(input: { reviewId: string }): Promise<ReviewImageUploadTarget> {
     // Verificar que la reseña existe y pertenece al usuario actual
     const { data: review, error: reviewError } = await this.supabase
       .from('reviews_public')
-      .select('id, is_mine')
+      .select('id, is_mine, address_osm_id')
       .eq('id', input.reviewId)
       .single();
 
@@ -53,21 +57,28 @@ export class SupabaseReviewImageRepository implements ReviewImageRepository {
       );
     }
 
+    return { reviewId: input.reviewId, osmId: review.address_osm_id, order: count ?? 0 };
+  }
+
+  async upload(input: UploadReviewImageInput): Promise<UploadReviewImageResult> {
     const ext = input.filename.split('.').pop() ?? 'jpg';
     const uniqueName = `${Date.now()}-${randomUUID()}.${ext}`;
     const path = `reviews/${input.osmId}/${input.reviewId}/${uniqueName}`;
+
+    // Antes de subir: si algo falla después, el cron elimina el objeto huérfano.
+    await reserveUpload(path);
 
     const { url } = await uploadImage({ path, file: input.file, contentType: input.contentType });
 
     const { data: image, error: insertError } = await this.supabase
       .from('review_images')
-      .insert({ review_id: input.reviewId, url, path, order: count ?? 0 })
+      .insert({ review_id: input.reviewId, url, path, order: input.order })
       .select()
       .single();
 
     if (insertError || !image) {
-      // Si falla el insert en Supabase, intentar borrar el archivo ya subido a R2
-      await deleteImage(path).catch(() => null);
+      // No se borra el objeto acá: si se cortó la conexión, la fila pudo guardarse igual y
+      // quedaría una foto rota. Si no se guardó, la reserva vence y lo elimina el cron.
       throw createError('INTERNAL_ERROR', 'Error al guardar la imagen.');
     }
 
@@ -96,7 +107,8 @@ export class SupabaseReviewImageRepository implements ReviewImageRepository {
       throw createError('NOT_FOUND', 'Imagen no encontrada.');
     }
 
-    await deleteImage(image.path);
+    // Si R2 falla no se revierte: el trigger ya encoló el path en storage_deletions.
+    await deleteImage(image.path).catch(() => null);
 
     return { success: true, message: 'Imagen eliminada.' };
   }
@@ -106,7 +118,7 @@ export class SupabaseReviewImageRepository implements ReviewImageRepository {
       .from('review_images')
       .select('*')
       .eq('review_id', input.reviewId)
-      .order('order', { ascending: true });
+      .order('created_at', { ascending: true });
 
     if (error) {
       throw createError('INTERNAL_ERROR', 'Error al obtener las imágenes.');

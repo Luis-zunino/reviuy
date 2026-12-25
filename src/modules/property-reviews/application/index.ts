@@ -14,3 +14,4 @@ export * from './queries/check-user-review-for-address.query';
 export * from './queries/has-user-reported-review.query';
 export * from './queries/get-reviews-by-zone.query';
 export * from './queries/get-reviews-nearby.query';
+export * from './queries/get-home-highlights.query';

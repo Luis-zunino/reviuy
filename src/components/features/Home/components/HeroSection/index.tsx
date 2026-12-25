@@ -3,28 +3,16 @@
 import { LazyMotion, m, domAnimation } from 'framer-motion';
 import { SearcherAddressHomeSection } from '../SearcherAddressHomeSection';
 import { playfair, manrope } from '@/constants/fonts.constant';
-import { Quote, Star, MapPin } from 'lucide-react';
-
-// Micro-testimonial flotante para mostrar reseñas desde el hero
-const floatingReviews = [
-  {
-    text: 'Me avisaron antes de firmar que el edificio tenía problemas de humedad',
-    rating: 5,
-    location: 'Pocitos',
-  },
-  {
-    text: 'La inmobiliaria no respondía los reclamos. Ojalá hubiera leído esto antes',
-    rating: 2,
-    location: 'Cordón',
-  },
-];
+import { StarRatingDisplay } from '@/components/common/StarRating';
+import { Quote, MapPin } from 'lucide-react';
+import type { FeaturedReviewsProps } from '../../types';
 
 /**
  * Hero Section - Rediseñado con filosofía editorial
  * El centro ya no es "encontrá tu hogar" sino "leé experiencias reales"
  * Las reseñas flotantes refuerzan que acá se leen opiniones, no se buscan propiedades
  */
-export const HeroSection = () => {
+export const HeroSection = ({ reviews }: FeaturedReviewsProps) => {
   return (
     <LazyMotion features={domAnimation}>
       <section className="relative min-h-[90vh] flex items-center overflow-hidden">
@@ -45,7 +33,7 @@ export const HeroSection = () => {
               className={`${manrope.className} mb-8 inline-flex items-center gap-2 rounded-full border border-reviuy-gray-300/40 dark:border-reviuy-gray-500/20 bg-reviuy-gray-50/60 dark:bg-reviuy-gray-800/60 px-4 py-2 text-xs font-semibold uppercase tracking-widest text-foreground backdrop-blur-sm`}
             >
               <span className="size-1.5 rounded-full bg-reviuy-gray-500" />
-              Opiniones verificadas · Uruguay
+              Opiniones de inquilinos · Uruguay
             </m.div>
 
             {/* Main heading - reframed a review-first */}
@@ -98,44 +86,41 @@ export const HeroSection = () => {
             </m.div>
 
             {/* Micro-reseñas flotantes - refuerzan que el contenido son experiencias */}
-            <div className="mt-16 hidden md:block">
-              <div className="flex gap-6">
-                {floatingReviews.map((review, i) => (
-                  <m.div
-                    key={review.text.slice(0, 10)}
-                    initial={{ opacity: 0, y: 20 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    transition={{ duration: 0.5, delay: 0.8 + i * 0.15, ease: 'easeOut' }}
-                    className="flex max-w-sm items-start gap-3 rounded-xl border border-reviuy-gray-200/40 dark:border-reviuy-gray-700/30 bg-white/60 dark:bg-card/40 px-4 py-3 backdrop-blur-sm"
-                  >
-                    <Quote className="mt-0.5 size-4 shrink-0 text-reviuy-gray-400/60" />
-                    <div className="text-left">
-                      <p
-                        className={`${manrope.className} text-sm leading-relaxed text-muted-foreground line-clamp-2`}
-                      >
-                        &ldquo;{review.text}&rdquo;
-                      </p>
-                      <div className="mt-1.5 flex items-center gap-3">
-                        <div className="flex items-center gap-0.5">
-                          {Array.from({ length: review.rating }).map((_, j) => (
-                            <Star
-                              key={j}
-                              className="size-3 fill-reviuy-gray-400 text-reviuy-gray-400"
-                            />
-                          ))}
-                        </div>
-                        <span
-                          className={`${manrope.className} flex items-center gap-1 text-xs text-muted-foreground`}
+            {reviews.length > 0 && (
+              <div className="mt-16 hidden md:block">
+                <div className="flex gap-6">
+                  {reviews.map((review, i) => (
+                    <m.div
+                      key={review.id}
+                      initial={{ opacity: 0, y: 20 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      transition={{ duration: 0.5, delay: 0.8 + i * 0.15, ease: 'easeOut' }}
+                      className="flex max-w-sm items-start gap-3 rounded-xl border border-reviuy-gray-200/40 dark:border-reviuy-gray-700/30 bg-white/60 dark:bg-card/40 px-4 py-3 backdrop-blur-sm"
+                    >
+                      <Quote className="mt-0.5 size-4 shrink-0 text-reviuy-gray-400/60" />
+                      <div className="text-left">
+                        <p
+                          className={`${manrope.className} text-sm leading-relaxed text-muted-foreground line-clamp-2`}
                         >
-                          <MapPin className="size-3" />
-                          {review.location}
-                        </span>
+                          &ldquo;{review.title}&rdquo;
+                        </p>
+                        <div className="mt-1.5 flex items-center gap-3">
+                          <StarRatingDisplay rating={review.rating} size="sm" showLabel={false} />
+                          {review.location && (
+                            <span
+                              className={`${manrope.className} flex items-center gap-1 text-xs text-muted-foreground`}
+                            >
+                              <MapPin className="size-3" />
+                              {review.location}
+                            </span>
+                          )}
+                        </div>
                       </div>
-                    </div>
-                  </m.div>
-                ))}
+                    </m.div>
+                  ))}
+                </div>
               </div>
-            </div>
+            )}
           </div>
         </div>
       </section>
