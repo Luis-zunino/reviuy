@@ -130,7 +130,7 @@ export class SupabasePropertyReviewCommandRepository implements PropertyReviewCo
           real_estate_experience: reviewData.real_estate_experience ?? null,
           created_at: new Date().toISOString(),
           updated_at: new Date().toISOString(),
-          apartment_number: reviewData.apartment_number ?? null,
+          apartment_number: reviewData.apartment_number || null,
           review_rooms: insertedRooms,
         },
       };

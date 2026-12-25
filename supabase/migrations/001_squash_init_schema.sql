@@ -351,7 +351,7 @@ COMMENT on column public.reviews.created_at is 'Fecha de creación.';
 
 COMMENT on column public.reviews.updated_at is 'Fecha de última actualización (trigger).';
 
-COMMENT on column public.reviews.apartment_number is 'Número de apartamento (si aplica).';
+COMMENT on column public.reviews.apartment_number is 'Número de apartamento (opcional). Si el autor lo escribe es público; puede borrarlo al editar.';
 
 COMMENT on column public.reviews.real_estate_experience is 'Experiencia con la inmobiliaria (texto adicional). Opcional. Máximo 200 caracteres.';
 
@@ -949,18 +949,22 @@ set row_security = on
 as $function$ BEGIN
   -- Fix A3 (privacidad): el snapshot JSON excluye user_id. La autoría queda solo
   -- en changed_by (FK ON DELETE SET NULL), así al borrar la cuenta la auditoría
-  -- queda anonimizada como promete la política de privacidad.
+  -- queda anonimizada como promete la política de privacidad. apartment_number
+  -- tampoco se copia: si el autor lo borra, no debe sobrevivir en la auditoría.
   IF (TG_OP = 'UPDATE' AND OLD IS DISTINCT FROM NEW) THEN
     INSERT INTO public.review_audit (
       review_id, old_data, new_data, changed_by, change_type
     ) VALUES (
-      OLD.id, to_jsonb(OLD) - 'user_id', to_jsonb(NEW) - 'user_id', auth.uid(), 'update'
+      OLD.id,
+      to_jsonb(OLD) - 'user_id' - 'apartment_number',
+      to_jsonb(NEW) - 'user_id' - 'apartment_number',
+      auth.uid(), 'update'
     );
   ELSIF (TG_OP = 'INSERT') THEN
     INSERT INTO public.review_audit (
       review_id, new_data, changed_by, change_type
     ) VALUES (
-      NEW.id, to_jsonb(NEW) - 'user_id', auth.uid(), 'create'
+      NEW.id, to_jsonb(NEW) - 'user_id' - 'apartment_number', auth.uid(), 'create'
     );
   END IF;
   RETURN COALESCE(NEW, OLD);
@@ -2988,13 +2992,13 @@ BEGIN
 
   -- 4b. Normalizar campos opcionales vacíos a NULL (consistencia con create_review).
   -- Va antes de validar enums: '' significa "no tocar", no un valor inválido.
+  -- Excepción: p_apartment_number '' BORRA el dato (NULL = no tocar), para que el
+  -- autor pueda retirarlo de su reseña.
   IF p_property_type IS NOT NULL AND btrim(p_property_type) = '' THEN
     p_property_type := NULL;
   END IF;
 
-  IF p_apartment_number IS NOT NULL AND btrim(p_apartment_number) = '' THEN
-    p_apartment_number := NULL;
-  END IF;
+  p_apartment_number := btrim(p_apartment_number);
 
   IF p_winter_comfort IS NOT NULL AND btrim(p_winter_comfort) = '' THEN
     p_winter_comfort := NULL;
@@ -3083,7 +3087,7 @@ BEGIN
   SELECT
     COALESCE(p_property_type, rp.property_type),
     COALESCE(p_address_osm_id, rp.address_osm_id),
-    COALESCE(p_apartment_number, rp.apartment_number)
+    NULLIF(COALESCE(p_apartment_number, rp.apartment_number), '')
   INTO v_eff_property_type, v_eff_osm_id, v_eff_apartment
   FROM public.reviews_public rp
   WHERE rp.id = p_review_id;
@@ -3158,7 +3162,7 @@ BEGIN
     humidity = COALESCE(p_humidity, humidity),
     real_estate_id = COALESCE(p_real_estate_id, real_estate_id),
     real_estate_experience = COALESCE(p_real_estate_experience, real_estate_experience),
-    apartment_number = COALESCE(p_apartment_number, apartment_number),
+    apartment_number = NULLIF(COALESCE(p_apartment_number, apartment_number), ''),
     updated_at = now()
   WHERE id = p_review_id AND user_id = v_user_id;
 
@@ -5251,12 +5255,19 @@ COMMENT ON INDEX public.idx_reviews_user_address_apt_unique IS
 -- user-agent huérfanos hasta 90 días. Este trigger los elimina en el momento.
 -- review_audit ya no guarda user_id en el JSON (ver log_review_changes) y
 -- changed_by/deleted_by se anulan por FK.
+-- Las reseñas se conservan anonimizadas: se quita el autor y el apartamento, que
+-- junto a la dirección lo identificaría. user_id se anula en el mismo UPDATE (sin
+-- esperar a la FK) porque dos reseñas del mismo edificio sin apartamento chocarían
+-- con idx_reviews_user_address_apt_unique y bloquearían el borrado de la cuenta.
 create or replace function public.purge_user_personal_data () returns trigger
 language plpgsql security definer
 set search_path = public, pg_temp
 as $function$
 begin
   delete from public.security_logs where user_id = old.id;
+  update public.reviews
+  set user_id = null, apartment_number = null
+  where user_id = old.id;
   return old;
 end;
 $function$;

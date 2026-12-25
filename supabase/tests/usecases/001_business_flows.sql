@@ -26,7 +26,8 @@
 --   - delete_review_safe enmascara sus errores internos con
 --     'Error al eliminar reseña' (EXCEPTION WHEN OTHERS externo).
 --   - update_review usa COALESCE(param, actual): NULL significa "no tocar", así
---     que no se puede limpiar un campo opcional.
+--     que no se puede limpiar un campo opcional. Excepción: apartment_number, que
+--     se borra con ''.
 --   - Los contadores de rating/review_count de una inmobiliaria se recalculan
 --     por trigger, no en vivo.
 --   - create_review devuelve un tipo compuesto (create_review_result), por eso
@@ -38,7 +39,7 @@ BEGIN;
 
 CREATE EXTENSION IF NOT EXISTS pgtap;
 
-SELECT plan(110);
+SELECT plan(116);
 
 -- =============================================================================
 -- HELPERS
@@ -1029,6 +1030,66 @@ SELECT throws_ok(
       p_address_text => 'a', p_address_osm_id => 'N1',
       p_latitude => 0, p_longitude => 0)$fn$,
   '42501', NULL, 'create_review: bloqueado para anon');
+
+-- =============================================================================
+-- 17. APARTAMENTO — opcional: si se escribe se publica, y el autor puede borrarlo
+-- =============================================================================
+SELECT pg_temp.as_user('11111111-1111-1111-1111-111111111111');
+SELECT pg_temp.clear_rl();
+-- Dos reseñas en el mismo edificio: al anonimizarlas quedan ambas sin apartamento
+-- y no deben chocar con el índice único.
+DO $do$
+DECLARE v_apt text;
+BEGIN
+  FOREACH v_apt IN ARRAY ARRAY['P1', 'P2'] LOOP
+    PERFORM public.create_review(
+      p_title => 'Privacidad ' || v_apt, p_description => 'fixture', p_rating => 4,
+      p_address_text => 'Calle Privada', p_address_osm_id => 'R700001',
+      p_latitude => -34.9, p_longitude => -56.16,
+      p_property_type => 'apartment', p_apartment_number => v_apt);
+  END LOOP;
+END;
+$do$;
+
+SELECT pg_temp.as_anon();
+SELECT is(
+  (SELECT string_agg(apartment_number, ',' ORDER BY apartment_number)
+   FROM public.reviews_with_votes_public WHERE address_osm_id = 'R700001'),
+  'P1,P2', 'apartamento: si el autor lo escribe, es público');
+
+SELECT pg_temp.as_user('11111111-1111-1111-1111-111111111111');
+SELECT public.update_review(
+  p_review_id => (SELECT id FROM public.reviews_public WHERE title = 'Privacidad P1'),
+  p_description => 'editada');
+SELECT is(
+  (SELECT apartment_number::text FROM public.reviews_public WHERE title = 'Privacidad P1'),
+  'P1', 'update_review: p_apartment_number NULL conserva el apartamento');
+
+SELECT public.update_review(
+  p_review_id => (SELECT id FROM public.reviews_public WHERE title = 'Privacidad P1'),
+  p_apartment_number => ' ');
+SELECT pg_temp.as_anon();
+SELECT is(
+  (SELECT apartment_number::text FROM public.reviews_public WHERE title = 'Privacidad P1'),
+  NULL::text, 'update_review: p_apartment_number vacío borra el apartamento y deja de ser público');
+
+SELECT is(
+  pg_temp.q($$SELECT count(*) FROM public.review_audit
+              WHERE old_data ? 'apartment_number' OR new_data ? 'apartment_number'$$),
+  '0', 'review_audit: nunca guarda el apartamento');
+
+-- Borrado de cuenta (lo ejecuta el service role, sin usuario en el JWT)
+SELECT set_config('request.jwt.claims', '{"role":"service_role"}', true);
+SELECT pg_temp.as_owner();
+UPDATE public.reviews SET apartment_number = 'P1' WHERE title = 'Privacidad P1';
+SELECT lives_ok(
+  $sql$DELETE FROM auth.users WHERE id = '11111111-1111-1111-1111-111111111111'$sql$,
+  'borrar cuenta: funciona con dos reseñas en el mismo edificio');
+
+SELECT results_eq(
+  $sql$SELECT count(*)::int, count(user_id)::int, count(apartment_number)::int
+       FROM public.reviews WHERE address_osm_id = 'R700001'$sql$,
+  'VALUES (2, 0, 0)', 'borrar cuenta: conserva las reseñas sin autor ni apartamento');
 
 -- =============================================================================
 -- FIN
