@@ -1,9 +1,11 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useEffectEvent, useRef, useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import { useFieldArray, useForm } from 'react-hook-form';
 import { toast } from 'sonner';
 import { useParams, useRouter } from 'next/navigation';
+import { REVIEW_KEYS } from '@/constants/query-keys.constant';
 import { PagesUrls } from '@/enums/pagesUrls.enum';
 import type { UseCreateOrUpdateReviewFormProps } from './types';
 import { useAuthContext } from '@/components/providers/AuthProvider';
@@ -14,22 +16,35 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import {
   useCheckUserReviewForAddress,
   useCreateReview,
+  useDeleteReviewImage,
   useUploadReviewImage,
   useUpdateReview,
 } from '@/modules/property-reviews';
 import { type NominatimEntity } from '@/modules/addresses';
+import { type ReviewPublicWithRelations } from '@/modules/property-reviews';
 import { type RealEstateWithVotesPublic } from '@/modules/real-estates';
 
-const pluralizeImage = (count: number) => (count === 1 ? '' : 'es');
+const getFailedImagesMessage = (count: number, action: 'subir' | 'eliminar') =>
+  count === 1 ? `1 foto no se pudo ${action}.` : `${count} fotos no se pudieron ${action}.`;
+
+const countRejected = (results: PromiseSettledResult<unknown>[]) =>
+  results.filter((result) => result.status === 'rejected').length;
 
 export const useCreateOrUpdateReviewForm = (props: UseCreateOrUpdateReviewFormProps) => {
-  const { defaultValues } = props;
+  const { defaultValues, isUpdate = false } = props;
   const { isAuthenticated } = useAuthContext();
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [openRealEstateModal, setOpenRealEstateModal] = useState(false);
   const { id: reviewId } = useParams<{ id: string }>();
-  const isUpdate = Boolean(defaultValues);
+  const queryClient = useQueryClient();
+  const [isPreparingImages, setIsPreparingImages] = useState(false);
+  // Cubre todo el envío, fotos incluidas. No alcanza con formState.isSubmitting:
+  // reset() lo vuelve a false. El ref frena un segundo clic antes del re-render.
+  const [isSaving, setIsSaving] = useState(false);
+  const isSavingRef = useRef(false);
+  const isMountedRef = useRef(false);
+  const loadedReviewIdRef = useRef<string | null>(null);
 
   const form = useForm<FormReviewSchema, undefined, FormReviewSchema>({
     defaultValues: getDefaultValues(defaultValues),
@@ -37,6 +52,7 @@ export const useCreateOrUpdateReviewForm = (props: UseCreateOrUpdateReviewFormPr
   });
 
   const { control, reset, formState, watch, setValue } = form;
+  const { isDirty } = formState;
   const { address_text, osm_id: osmId, osm_type, real_estate_name } = watch();
   const { data: existingReview } = useCheckUserReviewForAddress({
     osmId: getAddressOsmId({ osm_id: osmId, osm_type }),
@@ -45,70 +61,69 @@ export const useCreateOrUpdateReviewForm = (props: UseCreateOrUpdateReviewFormPr
     control,
     name: 'review_rooms',
   });
-  const { mutateAsync: mutationCreate, isPending } = useCreateReview();
-  const { mutateAsync: mutationUpdate, isPending: isUpdatePending } = useUpdateReview();
-  const { mutateAsync: uploadReviewImage, isPending: isUploadingImages } = useUploadReviewImage();
+  const { mutateAsync: mutationCreate } = useCreateReview();
+  const { mutateAsync: mutationUpdate } = useUpdateReview();
+  const { mutateAsync: uploadReviewImage } = useUploadReviewImage();
+  const { mutateAsync: deleteReviewImage } = useDeleteReviewImage();
 
-  const uploadImages = async (reviewId: string, osmId: string, images: File[] = []) => {
-    if (!images.length) {
-      return { uploadedCount: 0, failedCount: 0 };
-    }
-
-    const results = await Promise.allSettled(
-      images.map((file) =>
-        uploadReviewImage({
-          reviewId,
-          osmId,
-          file,
-        })
-      )
+  /** Sube las fotos y devuelve cuántas fallaron: un fallo no anula la reseña ya guardada. */
+  const uploadImages = async (reviewId: string, images: File[]) =>
+    countRejected(
+      await Promise.allSettled(images.map((file) => uploadReviewImage({ reviewId, file })))
     );
 
-    const uploadedCount = results.filter((result) => result.status === 'fulfilled').length;
-    const failedCount = results.length - uploadedCount;
-
-    return {
-      uploadedCount,
-      failedCount,
-    };
-  };
+  const deleteImages = async (reviewId: string, imageIds: string[]) =>
+    countRejected(
+      await Promise.allSettled(imageIds.map((imageId) => deleteReviewImage({ imageId, reviewId })))
+    );
 
   const handleClearAddress = () => {
-    setValue('address_text', '');
+    setValue('address_text', '', { shouldDirty: true });
 
     setOpen(false);
   };
 
   const onSelectAddress = (item: NominatimEntity) => {
     setValue('address_text', item.display_name, {
+      shouldDirty: true,
       shouldValidate: true,
     });
 
     setValue('osm_id', String(item.osm_id), {
+      shouldDirty: true,
       shouldValidate: true,
     });
 
     setValue('osm_type', String(item.osm_type), {
+      shouldDirty: true,
       shouldValidate: true,
     });
 
     setValue('latitude', String(item.lat), {
+      shouldDirty: true,
       shouldValidate: true,
     });
 
     setValue('longitude', String(item.lon), {
+      shouldDirty: true,
       shouldValidate: true,
     });
 
     setOpen(false);
   };
 
+  /** Una sola vez, al terminar con todas las fotos. */
+  const refreshReview = () =>
+    queryClient.invalidateQueries({ queryKey: [REVIEW_KEYS.getReviewById] });
+
+  /** Devuelve si se guardó. */
   const handleUpdateReview = async (
     formData: ReturnType<typeof formatDataToBackend>,
     selectedImages: File[],
+    removedImageIds: string[],
     loadingToast: string | number
   ) => {
-    if (!defaultValues?.id) return;
+    if (!defaultValues?.id) return false;
 
     const response = await mutationUpdate({
       reviewId: defaultValues.id,
@@ -122,29 +137,38 @@ export const useCreateOrUpdateReviewForm = (props: UseCreateOrUpdateReviewFormPr
         description: response.message,
       });
 
-      return;
+      return false;
     }
 
     const updatedReviewId = response.data?.id ?? defaultValues.id;
 
-    const { failedCount } = await uploadImages(
-      updatedReviewId,
-      formData.address_osm_id,
-      selectedImages
-    );
+    // Primero se elimina, para liberar lugar dentro del máximo de fotos.
+    const failedDeletions = await deleteImages(updatedReviewId, removedImageIds);
+    const failedUploads = await uploadImages(updatedReviewId, selectedImages);
+    void refreshReview();
+    const warnings = [
+      failedDeletions > 0 ? getFailedImagesMessage(failedDeletions, 'eliminar') : '',
+      failedUploads > 0 ? getFailedImagesMessage(failedUploads, 'subir') : '',
+    ].filter(Boolean);
 
     toast.dismiss(loadingToast);
 
     toast.success('Reseña actualizada', {
       description:
-        failedCount > 0
-          ? `La reseña se actualizó, pero ${failedCount} imagen${pluralizeImage(failedCount)} no se pudieron subir.`
+        warnings.length > 0
+          ? `Los cambios se guardaron, pero ${warnings.join(' ')}`
           : 'Cambios guardados correctamente.',
     });
 
-    router.push(PagesUrls.REVIEW_DETAILS.replace(':id', updatedReviewId));
+    // replace: "volver" desde el detalle no debe reabrir la edición ya guardada.
+    if (isMountedRef.current) {
+      router.replace(PagesUrls.REVIEW_DETAILS.replace(':id', updatedReviewId));
+    }
+
+    return true;
   };
 
+  /** Devuelve si se guardó. */
   const handleCreateReview = async (
     formData: ReturnType<typeof formatDataToBackend>,
     selectedImages: File[],
@@ -159,30 +183,33 @@ export const useCreateOrUpdateReviewForm = (props: UseCreateOrUpdateReviewFormPr
         description: response.message || 'No se pudo crear la reseña. Inténtalo de nuevo.',
       });
 
-      return;
+      return false;
     }
 
     const createdReviewId = response.data.id;
 
-    const { failedCount } = await uploadImages(
-      createdReviewId,
-      formData.address_osm_id,
-      selectedImages
-    );
+    const failedUploads = await uploadImages(createdReviewId, selectedImages);
+    void refreshReview();
 
     toast.dismiss(loadingToast);
 
     toast.success('¡Reseña publicada!', {
       description:
-        failedCount > 0
-          ? `Tu reseña fue publicada, pero ${failedCount} imagen${pluralizeImage(failedCount)} no se pudieron subir.`
+        failedUploads > 0
+          ? `Tu reseña fue publicada, pero ${getFailedImagesMessage(failedUploads, 'subir')} Podés reintentar editándola.`
           : 'Tu experiencia ha sido compartida con la comunidad',
     });
 
-    router.push(PagesUrls.REVIEW_DETAILS.replace(':id', createdReviewId));
+    if (isMountedRef.current) {
+      router.push(PagesUrls.REVIEW_DETAILS.replace(':id', createdReviewId));
+    }
+
+    return true;
   };
 
   const onSubmit = async (formData: FormReviewSchema) => {
+    if (isSavingRef.current || isPreparingImages) return;
+
     if (!defaultValues?.is_mine && isUpdate) {
       toast.error('No tienes permisos para editar esta reseña');
 
@@ -201,15 +228,24 @@ export const useCreateOrUpdateReviewForm = (props: UseCreateOrUpdateReviewFormPr
     const data = formatDataToBackend(formData);
 
     const selectedImages = formData.images ?? [];
+    let isSaved = false;
+
+    isSavingRef.current = true;
+    setIsSaving(true);
 
     try {
       if (isUpdate) {
-        await handleUpdateReview(data, selectedImages, loadingToast);
+        isSaved = await handleUpdateReview(
+          data,
+          selectedImages,
+          formData.removed_image_ids ?? [],
+          loadingToast
+        );
 
         return;
       }
 
-      await handleCreateReview(data, selectedImages, loadingToast);
+      isSaved = await handleCreateReview(data, selectedImages, loadingToast);
     } catch {
       toast.dismiss(loadingToast);
 
@@ -218,23 +254,31 @@ export const useCreateOrUpdateReviewForm = (props: UseCreateOrUpdateReviewFormPr
           ? 'No se pudo actualizar la reseña. Inténtalo de nuevo.'
           : 'No se pudo crear la reseña. Inténtalo de nuevo.',
       });
+    } finally {
+      // Si se guardó, sigue bloqueado hasta que la navegación desmonte el formulario.
+      if (!isSaved) {
+        isSavingRef.current = false;
+        setIsSaving(false);
+      }
     }
   };
 
   const handleClearRealEstate = () => {
-    setValue('real_estate_id', '');
+    setValue('real_estate_id', '', { shouldDirty: true });
 
-    setValue('real_estate_name', '');
+    setValue('real_estate_name', '', { shouldDirty: true });
 
     setOpenRealEstateModal(false);
   };
 
   const onSelectRealEstate = (item: RealEstateWithVotesPublic) => {
     setValue('real_estate_id', item.id ?? '', {
+      shouldDirty: true,
       shouldValidate: true,
     });
 
     setValue('real_estate_name', String(item.name), {
+      shouldDirty: true,
       shouldValidate: true,
     });
 
@@ -253,13 +297,30 @@ export const useCreateOrUpdateReviewForm = (props: UseCreateOrUpdateReviewFormPr
     }
   }, [defaultValues, router]);
 
+  // Si la persona se fue durante la subida, al terminar no hay que traerla de vuelta.
   useEffect(() => {
-    if (defaultValues) {
-      reset(getDefaultValues(defaultValues), {
-        keepDirty: false,
-      });
-    }
-  }, [defaultValues, reset]);
+    isMountedRef.current = true;
+
+    return () => {
+      isMountedRef.current = false;
+    };
+  }, []);
+
+  // La reseña se vuelve a pedir al guardar o al volver a la pestaña (p. ej. tras el
+  // selector de fotos del celular): eso no debe pisar lo que la persona está editando.
+  const syncFormWithReview = useEffectEvent((review: ReviewPublicWithRelations) => {
+    const isFirstLoad = loadedReviewIdRef.current !== review.id;
+    if (!isFirstLoad && (isDirty || isPreparingImages || isSavingRef.current)) return;
+
+    loadedReviewIdRef.current = review.id;
+    reset(getDefaultValues(review), {
+      keepDirty: false,
+    });
+  });
+
+  useEffect(() => {
+    if (defaultValues) syncFormWithReview(defaultValues);
+  }, [defaultValues]);
 
   useEffect(() => {
     if (!isAuthenticated || !existingReview) return;
@@ -282,15 +343,21 @@ export const useCreateOrUpdateReviewForm = (props: UseCreateOrUpdateReviewFormPr
     onSubmit,
     errors: formState.errors,
     router,
-    isSubmitting: isPending || isUpdatePending || isUploadingImages,
+    isSubmitting: isSaving,
+    isPreparingImages,
+    setIsPreparingImages,
     form,
     fields,
     append,
     remove,
     replace,
     isOwner: defaultValues?.is_mine ?? false,
+    existingImages: defaultValues?.review_images,
     watch,
-    isSubmitDisabled: Boolean(existingReview && defaultValues && !form.formState.isValid),
+    isSubmitDisabled:
+      isSaving ||
+      isPreparingImages ||
+      Boolean(existingReview && defaultValues && !form.formState.isValid),
     open,
     setOpen,
     queryValue: address_text,

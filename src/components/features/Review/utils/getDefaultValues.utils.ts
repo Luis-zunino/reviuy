@@ -29,6 +29,7 @@ export const getDefaultValues = (
     real_estate_name: normalizedValues.real_estates?.name ?? undefined,
     real_estate_experience: normalizedValues.real_estate_experience ?? '',
     images: [],
+    removed_image_ids: [],
     review_rooms:
       normalizedValues.review_rooms?.map((room) => ({
         id: room.id,

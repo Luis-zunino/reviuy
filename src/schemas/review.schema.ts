@@ -1,4 +1,5 @@
 import { textValidationRefinement } from './_shared/text-validation.refinement';
+import { MAX_IMAGES_PER_REVIEW } from '@/constants/review-images.constants';
 import * as z from 'zod';
 
 export const formReviewRoomSchema = z
@@ -81,9 +82,11 @@ export const formReviewSchema = z.object({
         'Archivo inválido'
       )
     )
-    .max(5, 'Podés subir hasta 5 imágenes')
+    .max(MAX_IMAGES_PER_REVIEW, `Podés subir hasta ${MAX_IMAGES_PER_REVIEW} imágenes`)
     .optional()
     .default([]),
+  // Fotos ya publicadas que se eliminan al guardar la edición.
+  removed_image_ids: z.array(z.string()).optional(),
   review_rooms: z.array(formReviewRoomSchema).optional(),
 });
 

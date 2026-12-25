@@ -1,3 +1,4 @@
+import { PutObjectCommand } from '@aws-sdk/client-s3';
 import { describe, expect, it, beforeEach, vi } from 'vitest';
 
 const mockSend = vi.fn();
@@ -55,7 +56,12 @@ describe('uploadImage', () => {
       path: 'images/test.jpg',
     });
 
-    expect(mockSend).toHaveBeenCalledTimes(1);
+    expect(PutObjectCommand).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ Bucket: 'test-bucket', Key: 'images/test.jpg' })
+    );
+    expect(mockSend).toHaveBeenCalledExactlyOnceWith(expect.anything(), {
+      abortSignal: expect.any(AbortSignal),
+    });
     expect(mockGetR2Client).toHaveBeenCalledTimes(1);
   });
 
