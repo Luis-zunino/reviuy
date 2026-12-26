@@ -2740,7 +2740,11 @@ BEGIN
     p_real_estate_experience := NULL;
   END IF;
 
-  IF p_apartment_number IS NOT NULL AND btrim(p_apartment_number) = '' THEN
+  p_apartment_number := NULLIF(btrim(p_apartment_number), '');
+
+  -- Casas y habitaciones no muestran número de apartamento: no guardarlo para
+  -- que la API pública no exponga un dato que la UI nunca muestra.
+  IF p_property_type IN ('house', 'room') THEN
     p_apartment_number := NULL;
   END IF;
 
@@ -3092,6 +3096,11 @@ BEGIN
   FROM public.reviews_public rp
   WHERE rp.id = p_review_id;
 
+  -- Casas y habitaciones ignoran el apartamento en la regla de unicidad y no lo muestran.
+  IF v_eff_property_type IN ('house', 'room') THEN
+    v_eff_apartment := NULL;
+  END IF;
+
   PERFORM pg_advisory_xact_lock(hashtext('review_address:' || v_user_id::text || ':' || v_eff_osm_id));
 
   IF v_eff_property_type IN ('house', 'room') THEN
@@ -3162,7 +3171,10 @@ BEGIN
     humidity = COALESCE(p_humidity, humidity),
     real_estate_id = COALESCE(p_real_estate_id, real_estate_id),
     real_estate_experience = COALESCE(p_real_estate_experience, real_estate_experience),
-    apartment_number = NULLIF(COALESCE(p_apartment_number, apartment_number), ''),
+    apartment_number = CASE
+      WHEN COALESCE(p_property_type, property_type) IN ('house', 'room') THEN NULL
+      ELSE NULLIF(COALESCE(p_apartment_number, apartment_number), '')
+    END,
     updated_at = now()
   WHERE id = p_review_id AND user_id = v_user_id;
 
@@ -3195,6 +3207,8 @@ BEGIN
 
   -- Misma normalización que create_review/update_review (D3)
   p_osm_id := upper(btrim(p_osm_id));
+  p_property_type := NULLIF(btrim(p_property_type), '');
+  p_apartment_number := NULLIF(btrim(p_apartment_number), '');
 
   IF p_property_type IN ('house', 'room') THEN
     SELECT id INTO v_id FROM public.reviews_public
@@ -4128,7 +4142,7 @@ select
   r.humidity,
   r.created_at,
   r.updated_at,
-  r.apartment_number,
+  case when r.property_type in ('house', 'room') then null::varchar(10) else r.apartment_number end as apartment_number,
   r.real_estate_experience,
   -- Flag para saber si es tu review (en vez de exponer user_id)
   coalesce((r.user_id = auth.uid ()), false) as is_mine
@@ -4168,7 +4182,7 @@ select
   r.humidity,
   r.created_at,
   r.updated_at,
-  r.apartment_number,
+  case when r.property_type in ('house', 'room') then null::varchar(10) else r.apartment_number end as apartment_number,
   r.real_estate_experience,
   -- Flag is_mine
   coalesce((r.user_id = auth.uid ()), false) as is_mine,
@@ -5250,6 +5264,15 @@ COMMENT ON INDEX public.idx_reviews_user_address_apt_unique IS
 -- =============================================================================
 -- Fix A3 (privacidad): purga de datos personales al eliminar la cuenta
 -- =============================================================================
+-- Backfill: los snapshots históricos de review_audit (anteriores a que
+-- log_review_changes excluyera apartment_number) pueden conservar el dato.
+update public.review_audit
+set
+  old_data = old_data - 'apartment_number',
+  new_data = new_data - 'apartment_number'
+where old_data ? 'apartment_number'
+  or new_data ? 'apartment_number';
+
 -- La política de privacidad promete eliminar los datos personales al borrar la
 -- cuenta. security_logs.user_id es ON DELETE SET NULL, lo que dejaba IP y
 -- user-agent huérfanos hasta 90 días. Este trigger los elimina en el momento.
@@ -5265,6 +5288,21 @@ set search_path = public, pg_temp
 as $function$
 begin
   delete from public.security_logs where user_id = old.id;
+
+  -- Limpiar también la auditoría histórica de sus reseñas (snapshots previos
+  -- a que log_review_changes excluyera apartment_number).
+  update public.review_audit
+  set
+    old_data = old_data - 'apartment_number',
+    new_data = new_data - 'apartment_number'
+  where review_id in (
+    select id from public.reviews where user_id = old.id
+  )
+    and (
+      old_data ? 'apartment_number'
+      or new_data ? 'apartment_number'
+    );
+
   update public.reviews
   set user_id = null, apartment_number = null
   where user_id = old.id;

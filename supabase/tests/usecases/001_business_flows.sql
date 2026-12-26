@@ -39,7 +39,7 @@ BEGIN;
 
 CREATE EXTENSION IF NOT EXISTS pgtap;
 
-SELECT plan(116);
+SELECT plan(127);
 
 -- =============================================================================
 -- HELPERS
@@ -268,6 +268,46 @@ SELECT is(
       p_property_type => 'apartment', p_apartment_number => 'Z')).error),
   'Ya has publicado una reseña para este apartamento en esta dirección.',
   'create_review: una review house previa bloquea un apartment en la misma dirección');
+
+-- Las casas no manejan apartamento: no se guarda ni se expone en la API pública.
+SELECT pg_temp.as_owner();
+SELECT is(
+  (SELECT apartment_number::text FROM public.reviews
+   WHERE address_osm_id = 'R200001' LIMIT 1),
+  NULL::text, 'create_review: house no guarda apartment_number');
+
+UPDATE public.reviews SET apartment_number = 'LEGACY' WHERE address_osm_id = 'R200001';
+
+SELECT pg_temp.as_anon();
+SELECT is(
+  (SELECT apartment_number::text FROM public.reviews_with_votes_public
+   WHERE address_osm_id = 'R200001' LIMIT 1),
+  NULL::text, 'reviews_with_votes_public: oculta apartment_number en casas');
+
+SELECT pg_temp.as_user('11111111-1111-1111-1111-111111111111');
+SELECT public.update_review(
+  p_review_id => (SELECT id FROM public.reviews_public WHERE address_osm_id = 'R200001' LIMIT 1),
+  p_apartment_number => 'X');
+SELECT pg_temp.as_owner();
+SELECT is(
+  (SELECT apartment_number::text FROM public.reviews
+   WHERE address_osm_id = 'R200001' LIMIT 1),
+  NULL::text, 'update_review: house limpia/ignora apartment_number');
+
+SELECT pg_temp.as_user('11111111-1111-1111-1111-111111111111');
+SELECT pg_temp.clear_rl();
+SELECT is(
+  (SELECT (public.create_review(
+      p_title => 'Habitación', p_description => 'x', p_rating => 4,
+      p_address_text => 'Calle Cuarto 1', p_address_osm_id => 'R200002',
+      p_latitude => -34.9, p_longitude => -56.16,
+      p_property_type => 'room', p_apartment_number => '4B')).success),
+  true, 'create_review: crea habitación');
+SELECT pg_temp.as_owner();
+SELECT is(
+  (SELECT apartment_number::text FROM public.reviews
+   WHERE address_osm_id = 'R200002' LIMIT 1),
+  NULL::text, 'create_review: room no guarda apartment_number');
 
 -- =============================================================================
 -- 4. UPDATE_REVIEW — permisos, validación y COALESCE
@@ -1078,10 +1118,51 @@ SELECT is(
               WHERE old_data ? 'apartment_number' OR new_data ? 'apartment_number'$$),
   '0', 'review_audit: nunca guarda el apartamento');
 
+-- Normalización del apartamento y chequeo de duplicados con sus parámetros.
+SELECT pg_temp.as_user('11111111-1111-1111-1111-111111111111');
+SELECT pg_temp.clear_rl();
+SELECT is(
+  (SELECT (public.create_review(
+      p_title => 'Apartamento P3', p_description => 'fixture', p_rating => 4,
+      p_address_text => 'Calle Privada 2', p_address_osm_id => 'R700002',
+      p_latitude => -34.9, p_longitude => -56.16,
+      p_property_type => 'apartment', p_apartment_number => ' P3 ')).success),
+  true, 'create_review: acepta apartamento con espacios y lo recorta');
+SELECT is(
+  (SELECT apartment_number::text FROM public.reviews_public WHERE title = 'Apartamento P3'),
+  'P3', 'create_review: guarda el apartamento sin espacios');
+
+SELECT pg_temp.clear_rl();
+SELECT is(
+  (SELECT (public.create_review(
+      p_title => 'Apartamento P3 duplicado', p_description => 'fixture', p_rating => 4,
+      p_address_text => 'Calle Privada 2', p_address_osm_id => 'R700002',
+      p_latitude => -34.9, p_longitude => -56.16,
+      p_property_type => 'apartment', p_apartment_number => 'P3')).error),
+  'Ya has publicado una reseña para este apartamento en esta dirección.',
+  'create_review: bloquea duplicado tras recortar espacios');
+
+SELECT is(
+  public.check_user_review_for_address('R700001', 'apartment', ' P2 ')::text,
+  (SELECT id::text FROM public.reviews_public WHERE title = 'Privacidad P2'),
+  'check_user_review_for_address: trimea el apartamento');
+SELECT is(
+  public.check_user_review_for_address('R700001', 'apartment', ' ')::text,
+  (SELECT id::text FROM public.reviews_public WHERE title = 'Privacidad P1'),
+  'check_user_review_for_address: vacío equivale a general');
+
 -- Borrado de cuenta (lo ejecuta el service role, sin usuario en el JWT)
 SELECT set_config('request.jwt.claims', '{"role":"service_role"}', true);
 SELECT pg_temp.as_owner();
 UPDATE public.reviews SET apartment_number = 'P1' WHERE title = 'Privacidad P1';
+-- Simular un snapshot histórico anterior al fix (antes copiaba apartment_number).
+INSERT INTO public.review_audit (review_id, old_data, new_data, changed_by, change_type)
+SELECT id,
+       jsonb_build_object('apartment_number', 'P1'),
+       jsonb_build_object('apartment_number', 'P1'),
+       '11111111-1111-1111-1111-111111111111',
+       'update'
+FROM public.reviews WHERE title = 'Privacidad P1';
 SELECT lives_ok(
   $sql$DELETE FROM auth.users WHERE id = '11111111-1111-1111-1111-111111111111'$sql$,
   'borrar cuenta: funciona con dos reseñas en el mismo edificio');
@@ -1090,6 +1171,12 @@ SELECT results_eq(
   $sql$SELECT count(*)::int, count(user_id)::int, count(apartment_number)::int
        FROM public.reviews WHERE address_osm_id = 'R700001'$sql$,
   'VALUES (2, 0, 0)', 'borrar cuenta: conserva las reseñas sin autor ni apartamento');
+
+SELECT is(
+  (SELECT count(*)::int FROM public.review_audit
+   WHERE old_data ? 'apartment_number' OR new_data ? 'apartment_number'),
+  0,
+  'borrar cuenta: limpia apartment_number de la auditoría histórica');
 
 -- =============================================================================
 -- FIN
