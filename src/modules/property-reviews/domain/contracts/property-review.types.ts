@@ -160,6 +160,8 @@ export interface IsReviewFavoriteInput {
 
 export interface CheckUserReviewForAddressInput {
   osmId: string;
+  propertyType?: string | null;
+  apartmentNumber?: string | null;
 }
 
 export type CheckUserReviewForAddressOutput = { id: string } | null;

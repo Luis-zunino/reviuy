@@ -116,9 +116,13 @@ export class SupabasePropertyReviewReadRepository implements PropertyReviewReadR
 
   async checkUserReviewForAddress({
     osmId,
+    propertyType,
+    apartmentNumber,
   }: CheckUserReviewForAddressInput): Promise<CheckUserReviewForAddressOutput> {
     const { data, error } = await this.supabase.rpc('check_user_review_for_address', {
       p_osm_id: osmId,
+      p_property_type: propertyType?.trim() || undefined,
+      p_apartment_number: apartmentNumber?.trim() || undefined,
     });
 
     if (error) {
