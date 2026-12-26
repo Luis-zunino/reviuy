@@ -37,9 +37,18 @@ export const useCreateOrUpdateReviewForm = (props: UseCreateOrUpdateReviewFormPr
   });
 
   const { control, reset, formState, watch, setValue } = form;
-  const { address_text, osm_id: osmId, osm_type, real_estate_name } = watch();
+  const {
+    address_text,
+    osm_id: osmId,
+    osm_type,
+    real_estate_name,
+    property_type: propertyType,
+    apartment_number: apartmentNumber,
+  } = watch();
   const { data: existingReview } = useCheckUserReviewForAddress({
     osmId: getAddressOsmId({ osm_id: osmId, osm_type }),
+    propertyType,
+    apartmentNumber,
   });
   const { fields, append, remove, replace } = useFieldArray<FormReviewSchema, 'review_rooms'>({
     control,

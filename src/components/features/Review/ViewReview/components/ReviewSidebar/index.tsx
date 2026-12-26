@@ -52,7 +52,9 @@ export const ReviewSidebar = ({ review }: ReviewSidebarProps) => {
               </div>
             </div>
 
-            {review?.property_type !== PropertyType.HOUSE && review?.apartment_number ? (
+            {review?.property_type !== PropertyType.HOUSE &&
+            review?.property_type !== PropertyType.ROOM &&
+            review?.apartment_number ? (
               <div className="flex items-center gap-3 pt-4">
                 <DoorClosed className="size-4 text-muted-foreground shrink-0" />
                 <div className="flex flex-col gap-1">
