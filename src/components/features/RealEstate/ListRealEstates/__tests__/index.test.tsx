@@ -42,7 +42,9 @@ vi.mock('../components', () => ({
 }));
 
 vi.mock('../../CreateRealEstate', () => ({
-  CreateRealEstateModal: () => <div>CreateRealEstateModal</div>,
+  CreateRealEstateModal: ({ defaultValues }: { defaultValues: { real_estate_name: string } }) => (
+    <div>CreateRealEstateModal-{defaultValues.real_estate_name}</div>
+  ),
 }));
 
 const baseState = {
@@ -52,7 +54,8 @@ const baseState = {
   isFetchingNextPage: false,
   loadMore: loadMoreMock,
   hasNextPage: false,
-  form: { watch: vi.fn(() => ({})) },
+  form: {},
+  searchedName: 'Inmobiliaria ABC',
   isCreateRealEstateOpen: false,
   setIsCreateRealEstateOpen: vi.fn(),
 };
@@ -68,7 +71,7 @@ describe('ListRealEstates', () => {
 
     expect(screen.getByText('Mostrando 0 inmobiliarias')).toBeInTheDocument();
     expect(screen.getByText('No se encontraron inmobiliarias')).toBeInTheDocument();
-    expect(screen.getByText('CreateRealEstateModal')).toBeInTheDocument();
+    expect(screen.getByText('CreateRealEstateModal-Inmobiliaria ABC')).toBeInTheDocument();
   });
 
   it('renderiza listado y permite cargar mas', async () => {

@@ -18,6 +18,7 @@ export const ListRealEstates: React.FC = () => {
     loadMore,
     hasNextPage,
     form,
+    searchedName,
     isCreateRealEstateOpen,
     setIsCreateRealEstateOpen,
   } = useListRealEstate();
@@ -72,7 +73,7 @@ export const ListRealEstates: React.FC = () => {
                 </div>
               </div>
             )}
-            defaultValues={form.watch()}
+            defaultValues={{ real_estate_name: searchedName }}
           />
         </Box>
       ) : (
