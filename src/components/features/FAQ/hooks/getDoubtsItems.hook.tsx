@@ -58,7 +58,7 @@ export const getDoubtsItems = () => {
       id: 9,
       question: '¿Mis reseñas son realmente anónimas?',
       answer:
-        'Sí. Todas las opiniones en ReviUy son anónimas y nunca se comparte información personal. También se protege la privacidad de los propietarios, sean particulares o inmobiliarias. Es posible que el propietario lea la reseña, lo cual ayuda a fomentar buenas prácticas. De todas formas, evitá incluir datos que puedan identificarte. Para más información, podés consultar nuestra política de privacidad o contactarnos.',
+        'Sí. Todas las opiniones en ReviUy son anónimas y nunca se comparte información personal. También se protege la privacidad de los propietarios, sean particulares o inmobiliarias. Es posible que el propietario lea la reseña, lo cual ayuda a fomentar buenas prácticas. De todas formas, evitá incluir datos que puedan identificarte: por ejemplo, el número de apartamento es opcional y, si lo completás, será visible en tu reseña. Para más información, podés consultar nuestra política de privacidad o contactarnos.',
       category: FAQCategory.REVIEWS,
     },
     {

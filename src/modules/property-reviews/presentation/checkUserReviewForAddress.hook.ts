@@ -1,5 +1,5 @@
 import { REVIEW_KEYS } from '@/constants/query-keys.constant';
-import { PropertyType } from '@/enums/propertyType.enum';
+import { allowsApartmentNumber } from '@/utils/allowsApartmentNumber.util';
 import { useQuery, UseQueryResult } from '@tanstack/react-query';
 import { supabaseClient } from '@/lib/supabase/client';
 import {
@@ -18,18 +18,12 @@ export const useCheckUserReviewForAddress = (
 ): UseQueryResult<CheckUserReviewForAddressResponse | null> => {
   const propertyType = props.propertyType?.trim() || null;
   // Casas/habitaciones se validan solo por dirección; el apartamento no aplica.
-  const apartmentNumber =
-    propertyType === PropertyType.HOUSE || propertyType === PropertyType.ROOM
-      ? null
-      : props.apartmentNumber?.trim() || null;
+  const apartmentNumber = allowsApartmentNumber(propertyType)
+    ? props.apartmentNumber?.trim() || null
+    : null;
 
   return useQuery({
-    queryKey: [
-      REVIEW_KEYS.checkUserReviewForAddress,
-      props.osmId,
-      propertyType,
-      apartmentNumber,
-    ],
+    queryKey: [REVIEW_KEYS.checkUserReviewForAddress, props.osmId, propertyType, apartmentNumber],
     enabled: Boolean(props.osmId),
     queryFn: () =>
       checkUserReviewForAddress({

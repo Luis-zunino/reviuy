@@ -2742,8 +2742,8 @@ BEGIN
 
   p_apartment_number := NULLIF(btrim(p_apartment_number), '');
 
-  -- Casas y habitaciones no muestran número de apartamento: no guardarlo para
-  -- que la API pública no exponga un dato que la UI nunca muestra.
+  -- Casas y habitaciones no llevan número de apartamento
+  -- (constraint reviews_apartment_number_only_in_buildings).
   IF p_property_type IN ('house', 'room') THEN
     p_apartment_number := NULL;
   END IF;
@@ -2763,6 +2763,11 @@ BEGIN
 
   IF char_length(p_apartment_number) > 10 THEN
     RETURN (false, NULL :: uuid, NULL :: text, 'El número de apartamento supera los 10 caracteres' :: text);
+  END IF;
+
+  -- Es público: 7+ dígitos es un teléfono o una cédula, no un apartamento
+  IF char_length(regexp_replace(p_apartment_number, '\D', '', 'g')) >= 7 THEN
+    RETURN (false, NULL :: uuid, NULL :: text, 'El número de apartamento no puede ser un teléfono o documento' :: text);
   END IF;
 
   IF char_length(p_real_estate_experience) > 200 THEN
@@ -3043,6 +3048,11 @@ BEGIN
 
   IF char_length(p_apartment_number) > 10 THEN
     RETURN json_build_object('success', false, 'error', 'El número de apartamento supera los 10 caracteres');
+  END IF;
+
+  -- Es público: 7+ dígitos es un teléfono o una cédula, no un apartamento
+  IF char_length(regexp_replace(p_apartment_number, '\D', '', 'g')) >= 7 THEN
+    RETURN json_build_object('success', false, 'error', 'El número de apartamento no puede ser un teléfono o documento');
   END IF;
 
   IF char_length(p_real_estate_experience) > 200 THEN
@@ -4142,7 +4152,7 @@ select
   r.humidity,
   r.created_at,
   r.updated_at,
-  case when r.property_type in ('house', 'room') then null::varchar(10) else r.apartment_number end as apartment_number,
+  r.apartment_number,
   r.real_estate_experience,
   -- Flag para saber si es tu review (en vez de exponer user_id)
   coalesce((r.user_id = auth.uid ()), false) as is_mine
@@ -4182,7 +4192,7 @@ select
   r.humidity,
   r.created_at,
   r.updated_at,
-  case when r.property_type in ('house', 'room') then null::varchar(10) else r.apartment_number end as apartment_number,
+  r.apartment_number,
   r.real_estate_experience,
   -- Flag is_mine
   coalesce((r.user_id = auth.uid ()), false) as is_mine,
@@ -5264,6 +5274,18 @@ COMMENT ON INDEX public.idx_reviews_user_address_apt_unique IS
 -- =============================================================================
 -- Fix A3 (privacidad): purga de datos personales al eliminar la cuenta
 -- =============================================================================
+-- Casas y habitaciones no llevan apartamento: se limpian los valores previos y el
+-- CHECK garantiza la regla en la tabla, así las vistas no necesitan ocultarlo.
+update public.reviews
+set apartment_number = null
+where property_type in ('house', 'room') and apartment_number is not null;
+
+alter table public.reviews
+  drop constraint if exists reviews_apartment_number_only_in_buildings;
+alter table public.reviews
+  add constraint reviews_apartment_number_only_in_buildings
+  check (apartment_number is null or property_type is null or property_type = 'apartment');
+
 -- Backfill: los snapshots históricos de review_audit (anteriores a que
 -- log_review_changes excluyera apartment_number) pueden conservar el dato.
 update public.review_audit

@@ -87,6 +87,17 @@ describe('formReviewSchema', () => {
     expect(result.success).toBe(true);
   });
 
+  it.each(['099123456', '099 123456', '2400 1234', '1234567-8'])(
+    'rechaza un teléfono o documento como apartamento: %s',
+    (apartment_number) => {
+      expect(formReviewSchema.safeParse({ ...validReview, apartment_number }).success).toBe(false);
+    }
+  );
+
+  it.each(['', '3A', 'Apto 1204', 'T2-1204'])('acepta el apartamento "%s"', (apartment_number) => {
+    expect(formReviewSchema.safeParse({ ...validReview, apartment_number }).success).toBe(true);
+  });
+
   it('fails with too many images', () => {
     const result = formReviewSchema.safeParse({
       ...validReview,
@@ -134,6 +145,14 @@ describe('backendReviewSchema', () => {
 
   it('fails with short title', () => {
     const result = backendReviewSchema.safeParse({ ...validBackendReview, title: 'Corto' });
+    expect(result.success).toBe(false);
+  });
+
+  it('rechaza un teléfono como apartamento también en el servidor', () => {
+    const result = backendReviewSchema.safeParse({
+      ...validBackendReview,
+      apartment_number: '099123456',
+    });
     expect(result.success).toBe(false);
   });
 

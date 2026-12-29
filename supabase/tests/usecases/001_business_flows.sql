@@ -39,7 +39,7 @@ BEGIN;
 
 CREATE EXTENSION IF NOT EXISTS pgtap;
 
-SELECT plan(127);
+SELECT plan(129);
 
 -- =============================================================================
 -- HELPERS
@@ -276,13 +276,9 @@ SELECT is(
    WHERE address_osm_id = 'R200001' LIMIT 1),
   NULL::text, 'create_review: house no guarda apartment_number');
 
-UPDATE public.reviews SET apartment_number = 'LEGACY' WHERE address_osm_id = 'R200001';
-
-SELECT pg_temp.as_anon();
-SELECT is(
-  (SELECT apartment_number::text FROM public.reviews_with_votes_public
-   WHERE address_osm_id = 'R200001' LIMIT 1),
-  NULL::text, 'reviews_with_votes_public: oculta apartment_number en casas');
+SELECT throws_ok(
+  $sql$UPDATE public.reviews SET apartment_number = 'X' WHERE address_osm_id = 'R200001'$sql$,
+  '23514', NULL, 'reviews: la tabla rechaza apartment_number en casas');
 
 SELECT pg_temp.as_user('11111111-1111-1111-1111-111111111111');
 SELECT public.update_review(
@@ -1150,6 +1146,23 @@ SELECT is(
   public.check_user_review_for_address('R700001', 'apartment', ' ')::text,
   (SELECT id::text FROM public.reviews_public WHERE title = 'Privacidad P1'),
   'check_user_review_for_address: vacío equivale a general');
+
+-- El apartamento es público: no admite teléfonos ni documentos.
+SELECT pg_temp.clear_rl();
+SELECT is(
+  (SELECT (public.create_review(
+      p_title => 'Con teléfono', p_description => 'fixture', p_rating => 4,
+      p_address_text => 'Calle Privada 3', p_address_osm_id => 'R700003',
+      p_latitude => -34.9, p_longitude => -56.16,
+      p_property_type => 'apartment', p_apartment_number => '099 123456')).error),
+  'El número de apartamento no puede ser un teléfono o documento',
+  'create_review: rechaza un teléfono como apartamento');
+SELECT is(
+  public.update_review(
+    p_review_id => (SELECT id FROM public.reviews_public WHERE title = 'Apartamento P3'),
+    p_apartment_number => '2400 1234') ->> 'error',
+  'El número de apartamento no puede ser un teléfono o documento',
+  'update_review: rechaza un teléfono como apartamento');
 
 -- Borrado de cuenta (lo ejecuta el service role, sin usuario en el JWT)
 SELECT set_config('request.jwt.claims', '{"role":"service_role"}', true);
