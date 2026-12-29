@@ -15,6 +15,7 @@ import { LazyMapComponent } from '@/components/common';
 import { ImagesField } from '../ImagesField';
 import type { FirstFormProps } from './types';
 import { PropertyType } from '@/enums';
+import { allowsApartmentNumber } from '@/utils/allowsApartmentNumber.util';
 import { FormReviewSchema } from '@/schemas/review.schema';
 
 export const FirstForm = (props: FirstFormProps) => {
@@ -35,9 +36,7 @@ export const FirstForm = (props: FirstFormProps) => {
   } = form;
   const lat = watch('latitude') ?? 0;
   const lon = watch('longitude') ?? 0;
-  const propertyType = watch('property_type');
-  const showApartmentNumber =
-    propertyType !== PropertyType.HOUSE && propertyType !== PropertyType.ROOM;
+  const showApartmentNumber = allowsApartmentNumber(watch('property_type'));
   return (
     <div className="flex flex-col gap-6">
       <div className="space-y-2">
@@ -79,7 +78,7 @@ export const FirstForm = (props: FirstFormProps) => {
                   onValueChange={(e) => {
                     const value = e.length > 0 ? e : field.value;
                     field.onChange(value);
-                    if (value === PropertyType.HOUSE || value === PropertyType.ROOM) {
+                    if (!allowsApartmentNumber(value)) {
                       form.setValue('apartment_number', '');
                     }
                   }}
@@ -111,7 +110,11 @@ export const FirstForm = (props: FirstFormProps) => {
                 {...register('apartment_number')}
                 value={watch('apartment_number') ?? ''}
                 placeholder="Ej: 3A, Piso 2, Apt 12"
+                aria-describedby="apartment_number_hint"
               />
+              <p id="apartment_number_hint" className="text-xs text-muted-foreground">
+                Opcional. Si lo completás, será visible para todos en tu reseña.
+              </p>
               {errors.apartment_number && (
                 <p className="text-red-500 text-sm">{errors.apartment_number.message}</p>
               )}

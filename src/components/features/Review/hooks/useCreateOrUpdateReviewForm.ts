@@ -2,7 +2,7 @@
 
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { useFieldArray, useForm } from 'react-hook-form';
+import { useFieldArray, useForm, useWatch } from 'react-hook-form';
 import { toast } from 'sonner';
 import { useParams, useRouter } from 'next/navigation';
 import { REVIEW_KEYS } from '@/constants/query-keys.constant';
@@ -11,6 +11,7 @@ import type { UseCreateOrUpdateReviewFormProps } from './types';
 import { useAuthContext } from '@/components/providers/AuthProvider';
 import { formReviewSchema, FormReviewSchema } from '@/schemas/review.schema';
 import { formatDataToBackend, getDefaultValues } from '../utils';
+import { useDebounce } from '@/hooks/useDebounce.hook';
 import { getAddressOsmId } from '@/utils/getAddressOsmId.util';
 import { zodResolver } from '@hookform/resolvers/zod';
 import {
@@ -53,18 +54,24 @@ export const useCreateOrUpdateReviewForm = (props: UseCreateOrUpdateReviewFormPr
 
   const { control, reset, formState, watch, setValue } = form;
   const { isDirty } = formState;
-  const {
-    address_text,
-    osm_id: osmId,
-    osm_type,
-    real_estate_name,
-    property_type: propertyType,
-    apartment_number: apartmentNumber,
-  } = watch();
+  const [address_text, osmId, osm_type, real_estate_name, propertyType, apartmentNumber] = useWatch(
+    {
+      control,
+      name: [
+        'address_text',
+        'osm_id',
+        'osm_type',
+        'real_estate_name',
+        'property_type',
+        'apartment_number',
+      ],
+    }
+  );
+  const debouncedApartmentNumber = useDebounce(apartmentNumber, 500);
   const { data: existingReview } = useCheckUserReviewForAddress({
-    osmId: getAddressOsmId({ osm_id: osmId, osm_type }),
+    osmId: osmId ? getAddressOsmId({ osm_id: osmId, osm_type }) : undefined,
     propertyType,
-    apartmentNumber,
+    apartmentNumber: debouncedApartmentNumber,
   });
   const { fields, append, remove, replace } = useFieldArray<FormReviewSchema, 'review_rooms'>({
     control,
@@ -339,6 +346,7 @@ export const useCreateOrUpdateReviewForm = (props: UseCreateOrUpdateReviewFormPr
     if (reviewId && existingReview.id === reviewId) return;
 
     toast.warning('Ya has reseñado esta propiedad', {
+      id: 'existing-review',
       description: 'Puedes editar tu reseña existente desde tu perfil.',
       action: {
         label: 'Ir a la reseña',
