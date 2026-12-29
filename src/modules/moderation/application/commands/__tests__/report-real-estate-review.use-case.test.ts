@@ -12,7 +12,8 @@ vi.mock('@/shared/auth/assert-authenticated.util', () => ({
   }),
 }));
 
-vi.mock('@sentry/nextjs', () => ({ captureException: vi.fn() }));
+vi.mock('@sentry/nextjs', () => ({ captureException: vi.fn(), flush: vi.fn() }));
+vi.mock('next/server', () => ({ after: vi.fn() }));
 
 describe('createReportRealEstateReviewUseCase', () => {
   const validInput = { review_id: '550e8400-e29b-41d4-a716-446655440000', reason: 'spam' };

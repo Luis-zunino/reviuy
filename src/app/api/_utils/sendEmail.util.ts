@@ -26,12 +26,12 @@ export async function sendEmail({ to, subject, replyTo, react }: SendEmailParams
   const { error } = await resend.emails.send({
     from: fromEmail,
     to,
-    subject,
+    subject: subject.replace(/\s+/g, ' ').trim(),
     replyTo,
     react,
   });
 
   if (error) {
-    throw error;
+    throw new Error(`Resend (${error.name}): ${error.message}`, { cause: error });
   }
 }

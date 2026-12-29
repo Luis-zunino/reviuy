@@ -12,7 +12,8 @@ vi.mock('@/shared/auth/assert-authenticated.util', () => ({
   }),
 }));
 
-vi.mock('@sentry/nextjs', () => ({ captureException: vi.fn() }));
+vi.mock('@sentry/nextjs', () => ({ captureException: vi.fn(), flush: vi.fn() }));
+vi.mock('next/server', () => ({ after: vi.fn() }));
 
 describe('createReportReviewUseCase', () => {
   const validInput = {

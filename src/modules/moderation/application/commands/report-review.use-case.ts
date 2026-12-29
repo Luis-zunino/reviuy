@@ -32,7 +32,7 @@ export const createReportReviewUseCase = (
 
     const result = await dependencies.repository.reportReview(payload);
 
-    await notifyStoredReport(dependencies.notifier, result, {
+    notifyStoredReport(dependencies.notifier, result, {
       type: 'review',
       targetId: payload.review_id,
       reason: payload.reason,

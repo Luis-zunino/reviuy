@@ -32,7 +32,7 @@ export const createReportRealEstateUseCase = (
 
     const result = await dependencies.repository.reportRealEstate(payload);
 
-    await notifyStoredReport(dependencies.notifier, result, {
+    notifyStoredReport(dependencies.notifier, result, {
       type: 'real-estate',
       targetId: payload.real_estate_id,
       reason: payload.reason,
