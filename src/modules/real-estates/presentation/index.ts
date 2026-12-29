@@ -7,7 +7,6 @@ export * from './getAllRealEstateReviews.hook';
 export * from './getRealEstateById.hook';
 export * from './getRealEstateReviewById.hook';
 export * from './getRealEstateReviewByUserId.hook';
-export * from './getUserFavoriteRealEstates.hook';
 export * from './getUserRealEstateVote.hook';
 export * from './getUserRealEstateReviewVote.hook';
 export * from './isRealEstateFavorite.hook';

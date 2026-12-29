@@ -27,8 +27,7 @@ describe('useToggleFavoriteRealEstate', () => {
     renderHook(() => useToggleFavoriteRealEstate());
 
     expect(useToggleFavorite).toHaveBeenCalledWith(expect.any(Function), [
-      ['realEstate'],
-      ['favoriteRealEstates'],
+      ['currentUserSummary'],
       ['isFavorite'],
     ]);
   });
