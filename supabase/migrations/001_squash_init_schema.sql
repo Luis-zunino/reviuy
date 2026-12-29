@@ -2740,7 +2740,11 @@ BEGIN
     p_real_estate_experience := NULL;
   END IF;
 
-  IF p_apartment_number IS NOT NULL AND btrim(p_apartment_number) = '' THEN
+  p_apartment_number := NULLIF(btrim(p_apartment_number), '');
+
+  -- Casas y habitaciones no llevan número de apartamento
+  -- (constraint reviews_apartment_number_only_in_buildings).
+  IF p_property_type IN ('house', 'room') THEN
     p_apartment_number := NULL;
   END IF;
 
@@ -2759,6 +2763,11 @@ BEGIN
 
   IF char_length(p_apartment_number) > 10 THEN
     RETURN (false, NULL :: uuid, NULL :: text, 'El número de apartamento supera los 10 caracteres' :: text);
+  END IF;
+
+  -- Es público: 7+ dígitos es un teléfono o una cédula, no un apartamento
+  IF char_length(regexp_replace(p_apartment_number, '\D', '', 'g')) >= 7 THEN
+    RETURN (false, NULL :: uuid, NULL :: text, 'El número de apartamento no puede ser un teléfono o documento' :: text);
   END IF;
 
   IF char_length(p_real_estate_experience) > 200 THEN
@@ -3041,6 +3050,11 @@ BEGIN
     RETURN json_build_object('success', false, 'error', 'El número de apartamento supera los 10 caracteres');
   END IF;
 
+  -- Es público: 7+ dígitos es un teléfono o una cédula, no un apartamento
+  IF char_length(regexp_replace(p_apartment_number, '\D', '', 'g')) >= 7 THEN
+    RETURN json_build_object('success', false, 'error', 'El número de apartamento no puede ser un teléfono o documento');
+  END IF;
+
   IF char_length(p_real_estate_experience) > 200 THEN
     RETURN json_build_object('success', false, 'error', 'La experiencia con la inmobiliaria supera los 200 caracteres');
   END IF;
@@ -3091,6 +3105,11 @@ BEGIN
   INTO v_eff_property_type, v_eff_osm_id, v_eff_apartment
   FROM public.reviews_public rp
   WHERE rp.id = p_review_id;
+
+  -- Casas y habitaciones ignoran el apartamento en la regla de unicidad y no lo muestran.
+  IF v_eff_property_type IN ('house', 'room') THEN
+    v_eff_apartment := NULL;
+  END IF;
 
   PERFORM pg_advisory_xact_lock(hashtext('review_address:' || v_user_id::text || ':' || v_eff_osm_id));
 
@@ -3162,7 +3181,10 @@ BEGIN
     humidity = COALESCE(p_humidity, humidity),
     real_estate_id = COALESCE(p_real_estate_id, real_estate_id),
     real_estate_experience = COALESCE(p_real_estate_experience, real_estate_experience),
-    apartment_number = NULLIF(COALESCE(p_apartment_number, apartment_number), ''),
+    apartment_number = CASE
+      WHEN COALESCE(p_property_type, property_type) IN ('house', 'room') THEN NULL
+      ELSE NULLIF(COALESCE(p_apartment_number, apartment_number), '')
+    END,
     updated_at = now()
   WHERE id = p_review_id AND user_id = v_user_id;
 
@@ -3195,6 +3217,8 @@ BEGIN
 
   -- Misma normalización que create_review/update_review (D3)
   p_osm_id := upper(btrim(p_osm_id));
+  p_property_type := NULLIF(btrim(p_property_type), '');
+  p_apartment_number := NULLIF(btrim(p_apartment_number), '');
 
   IF p_property_type IN ('house', 'room') THEN
     SELECT id INTO v_id FROM public.reviews_public
@@ -5250,6 +5274,27 @@ COMMENT ON INDEX public.idx_reviews_user_address_apt_unique IS
 -- =============================================================================
 -- Fix A3 (privacidad): purga de datos personales al eliminar la cuenta
 -- =============================================================================
+-- Casas y habitaciones no llevan apartamento: se limpian los valores previos y el
+-- CHECK garantiza la regla en la tabla, así las vistas no necesitan ocultarlo.
+update public.reviews
+set apartment_number = null
+where property_type in ('house', 'room') and apartment_number is not null;
+
+alter table public.reviews
+  drop constraint if exists reviews_apartment_number_only_in_buildings;
+alter table public.reviews
+  add constraint reviews_apartment_number_only_in_buildings
+  check (apartment_number is null or property_type is null or property_type = 'apartment');
+
+-- Backfill: los snapshots históricos de review_audit (anteriores a que
+-- log_review_changes excluyera apartment_number) pueden conservar el dato.
+update public.review_audit
+set
+  old_data = old_data - 'apartment_number',
+  new_data = new_data - 'apartment_number'
+where old_data ? 'apartment_number'
+  or new_data ? 'apartment_number';
+
 -- La política de privacidad promete eliminar los datos personales al borrar la
 -- cuenta. security_logs.user_id es ON DELETE SET NULL, lo que dejaba IP y
 -- user-agent huérfanos hasta 90 días. Este trigger los elimina en el momento.
@@ -5265,6 +5310,21 @@ set search_path = public, pg_temp
 as $function$
 begin
   delete from public.security_logs where user_id = old.id;
+
+  -- Limpiar también la auditoría histórica de sus reseñas (snapshots previos
+  -- a que log_review_changes excluyera apartment_number).
+  update public.review_audit
+  set
+    old_data = old_data - 'apartment_number',
+    new_data = new_data - 'apartment_number'
+  where review_id in (
+    select id from public.reviews where user_id = old.id
+  )
+    and (
+      old_data ? 'apartment_number'
+      or new_data ? 'apartment_number'
+    );
+
   update public.reviews
   set user_id = null, apartment_number = null
   where user_id = old.id;

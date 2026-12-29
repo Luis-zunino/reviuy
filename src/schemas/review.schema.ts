@@ -1,3 +1,4 @@
+import { apartmentNumberRefinement } from './_shared/apartment-number.refinement';
 import { textValidationRefinement } from './_shared/text-validation.refinement';
 import * as z from 'zod';
 
@@ -72,6 +73,7 @@ export const formReviewSchema = z.object({
     .string()
     .trim()
     .max(10, 'El número de apartamento es muy largo')
+    .superRefine(apartmentNumberRefinement)
     .optional()
     .or(z.literal('')),
   images: z
@@ -111,7 +113,7 @@ export const backendReviewSchema = z.object({
   humidity: z.string().optional(),
   real_estate_id: z.string().optional().nullable(),
   real_estate_experience: z.string().optional().nullable(),
-  apartment_number: z.string().optional().nullable(),
+  apartment_number: z.string().superRefine(apartmentNumberRefinement).optional().nullable(),
   review_rooms: z
     .array(
       z.object({

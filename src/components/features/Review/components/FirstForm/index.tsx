@@ -14,6 +14,7 @@ import {
 import { LazyMapComponent } from '@/components/common';
 import type { FirstFormProps } from './types';
 import { PropertyType } from '@/enums';
+import { allowsApartmentNumber } from '@/utils/allowsApartmentNumber.util';
 import { FormReviewSchema } from '@/schemas/review.schema';
 
 export const FirstForm = (props: FirstFormProps) => {
@@ -26,6 +27,7 @@ export const FirstForm = (props: FirstFormProps) => {
   } = form;
   const lat = watch('latitude') ?? 0;
   const lon = watch('longitude') ?? 0;
+  const showApartmentNumber = allowsApartmentNumber(watch('property_type'));
   return (
     <div className="flex flex-col gap-6">
       <div className="space-y-2">
@@ -56,7 +58,7 @@ export const FirstForm = (props: FirstFormProps) => {
         {errors.title && <p className="text-red-500 text-sm">{errors.title.message}</p>}
       </div>
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 w-full">
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
+        <div className={`grid grid-cols-1 ${showApartmentNumber ? 'sm:grid-cols-2' : ''} gap-6`}>
           <div className="space-y-2">
             <FormLabel htmlFor="property_type" label="Tipo de propiedad" isRequired />
             <Controller
@@ -67,6 +69,9 @@ export const FirstForm = (props: FirstFormProps) => {
                   onValueChange={(e) => {
                     const value = e.length > 0 ? e : field.value;
                     field.onChange(value);
+                    if (!allowsApartmentNumber(value)) {
+                      form.setValue('apartment_number', '');
+                    }
                   }}
                   defaultValue={field.value}
                   value={field.value}
@@ -89,17 +94,23 @@ export const FirstForm = (props: FirstFormProps) => {
               <p className="text-red-500 text-sm">{errors.property_type.message}</p>
             )}
           </div>
-          <div className="space-y-2">
-            <FormLabel htmlFor="apartment_number" label="Número de apartamento" />
-            <Input
-              {...register('apartment_number')}
-              value={watch('apartment_number') ?? ''}
-              placeholder="Ej: 3A, Piso 2, Apt 12"
-            />
-            {errors.apartment_number && (
-              <p className="text-red-500 text-sm">{errors.apartment_number.message}</p>
-            )}
-          </div>
+          {showApartmentNumber && (
+            <div className="space-y-2">
+              <FormLabel htmlFor="apartment_number" label="Número de apartamento" />
+              <Input
+                {...register('apartment_number')}
+                value={watch('apartment_number') ?? ''}
+                placeholder="Ej: 3A, Piso 2, Apt 12"
+                aria-describedby="apartment_number_hint"
+              />
+              <p id="apartment_number_hint" className="text-xs text-muted-foreground">
+                Opcional. Si lo completás, será visible para todos en tu reseña.
+              </p>
+              {errors.apartment_number && (
+                <p className="text-red-500 text-sm">{errors.apartment_number.message}</p>
+              )}
+            </div>
+          )}
         </div>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-6 justify-between">
           <div className="space-y-2">

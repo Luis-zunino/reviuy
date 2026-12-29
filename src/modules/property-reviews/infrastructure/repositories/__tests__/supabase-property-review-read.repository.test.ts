@@ -264,6 +264,23 @@ describe('SupabasePropertyReviewReadRepository', () => {
       expect(result).toBeNull();
     });
 
+    it('passes property type and trimmed apartment number to RPC', async () => {
+      mockBuilder = createMockBuilder('review-123');
+      mockSupabaseClient.rpc.mockReturnValue(mockBuilder);
+
+      await repository.checkUserReviewForAddress({
+        osmId: 'N123',
+        propertyType: 'apartment',
+        apartmentNumber: ' 3A ',
+      });
+
+      expect(mockSupabaseClient.rpc).toHaveBeenCalledWith('check_user_review_for_address', {
+        p_osm_id: 'N123',
+        p_property_type: 'apartment',
+        p_apartment_number: '3A',
+      });
+    });
+
     it('throws on RPC error', async () => {
       const errorBuilder = createMockBuilder(null);
       errorBuilder.then = (onfulfilled: any) =>

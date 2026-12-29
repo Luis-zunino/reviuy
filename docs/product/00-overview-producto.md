@@ -35,7 +35,7 @@ La propuesta de valor central: *"Antes de alquilar, leé experiencias reales"*. 
 ## Principios de producto observables
 
 1. **Lectura libre, escritura autenticada**: todo el contenido de reseñas es público; cualquier acción de escritura exige sesión iniciada.
-2. **Una reseña por usuario y dirección**: regla dura, validada en base de datos además de en la interfaz.
+2. **Una reseña por usuario y propiedad**: una por dirección en casas y habitaciones; en edificios, una por apartamento. Regla dura, validada en base de datos además de en la interfaz.
 3. **Anonimato protegido**: las reseñas no exponen datos personales; el borrado de cuenta anonimiza pero conserva las reseñas publicadas.
 4. **Direcciones reales de OpenStreetMap**: las direcciones no se cargan a mano; provienen siempre de Nominatim (OSM), limitado a Uruguay.
 5. **Contenido controlado**: los textos libres pasan por validaciones anti-datos-personales, teléfonos y profanidad.

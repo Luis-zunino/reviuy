@@ -4,6 +4,7 @@ import { useRouter, useParams } from 'next/navigation';
 import { toast } from 'sonner';
 import { useAuthContext } from '@/components/providers/AuthProvider';
 import { useGetReviewsByAddress } from '@/modules/property-reviews';
+import { allowsApartmentNumber } from '@/utils/allowsApartmentNumber.util';
 
 export const useViewAddressReviews = () => {
   const { osmId } = useParams<{ osmId: string }>();
@@ -39,9 +40,11 @@ export const useViewAddressReviews = () => {
       return;
     }
 
-    const hasExistingReview = reviews?.some((review) => review.is_mine);
+    const hasBlockingReview = reviews?.some(
+      (review) => review.is_mine && !allowsApartmentNumber(review.property_type)
+    );
 
-    if (hasExistingReview) {
+    if (hasBlockingReview) {
       toast.warning('Ya has reseñado esta propiedad', {
         description:
           'Solo puedes escribir una reseña por propiedad. Puedes editar tu reseña existente desde tu perfil.',
