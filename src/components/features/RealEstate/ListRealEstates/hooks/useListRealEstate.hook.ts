@@ -1,7 +1,7 @@
 import { useInfiniteRealEstates } from '@/modules/real-estates/presentation';
 import { useMemo, useState } from 'react';
 import { useDebounce } from '@/hooks';
-import { useForm } from 'react-hook-form';
+import { useForm, useWatch } from 'react-hook-form';
 import { formSchema, FormSearcherRealEstate } from '../components/RealEstateSidebar/types';
 import { zodResolver } from '@hookform/resolvers/zod';
 
@@ -15,8 +15,8 @@ export const useListRealEstate = () => {
     },
     resolver: zodResolver(formSchema),
   });
-  const { watch, setValue } = form;
-  const { real_estate_name, rating } = watch();
+  const { control, setValue } = form;
+  const [real_estate_name, rating] = useWatch({ control, name: ['real_estate_name', 'rating'] });
   const debouncedSearchValue = useDebounce(real_estate_name, 300);
   // Infinite query for real estates
   const { data, isLoading, fetchNextPage, hasNextPage, isFetchingNextPage } =
@@ -42,6 +42,7 @@ export const useListRealEstate = () => {
     loadMore,
     hasNextPage,
     form,
+    searchedName: real_estate_name,
     displayedItems: filteredRealEstates,
     isCreateRealEstateOpen,
     setIsCreateRealEstateOpen,
