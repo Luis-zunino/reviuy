@@ -25,7 +25,7 @@ export interface TopReviewZone {
 }
 
 export interface HomeHighlights {
-  stats: HomeStats;
+  stats: HomeStats | null;
   featuredReviews: FeaturedReview[];
   topZones: TopReviewZone[];
 }

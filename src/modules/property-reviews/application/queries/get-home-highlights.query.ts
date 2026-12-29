@@ -9,16 +9,35 @@ export interface GetHomeHighlightsQueryDependencies {
   homeHighlightsRepository: HomeHighlightsRepository;
 }
 
+const valueOr = <T, F>(result: PromiseSettledResult<T>, fallback: F): T | F => {
+  if (result.status === 'fulfilled') return result.value;
+
+  return fallback;
+};
+
+/** Si falla una consulta se omite su sección; si fallan todas, lanza el error. */
 export const createGetHomeHighlightsQuery = ({
   homeHighlightsRepository,
 }: GetHomeHighlightsQueryDependencies): VoidQueryHandler<HomeHighlights> => {
   return async () => {
-    const [stats, featuredReviews, topZones] = await Promise.all([
+    const [stats, featuredReviews, topZones] = await Promise.allSettled([
       homeHighlightsRepository.getStats(),
       homeHighlightsRepository.getFeaturedReviews({ limit: FEATURED_REVIEWS_LIMIT }),
       homeHighlightsRepository.getTopZones({ limit: TOP_ZONES_LIMIT }),
     ]);
 
-    return { stats, featuredReviews, topZones };
+    if (
+      stats.status === 'rejected' &&
+      featuredReviews.status === 'rejected' &&
+      topZones.status === 'rejected'
+    ) {
+      throw stats.reason;
+    }
+
+    return {
+      stats: valueOr(stats, null),
+      featuredReviews: valueOr(featuredReviews, []),
+      topZones: valueOr(topZones, []),
+    };
   };
 };

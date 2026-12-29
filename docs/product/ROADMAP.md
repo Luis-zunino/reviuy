@@ -70,7 +70,7 @@ Estos ítems cierran brechas visibles y reducen deuda técnica.
   - [x] La home muestra reseñas reales ordenadas por votos
   - [x] Los contadores reflejan datos actuales de la DB
   - [x] Las zonas más comentadas se calculan desde datos reales
-  - [x] Si la DB está vacía o no responde, las secciones sin datos se ocultan (en vez de mostrar cifras de ejemplo)
+  - [x] Si la DB está vacía, las secciones sin datos se ocultan (en vez de mostrar cifras de ejemplo); si no responde, se sigue mostrando la última versión buena
   - [ ] Performance: home carga < 2s en producción
 - **Dependencias**: Ninguna
 

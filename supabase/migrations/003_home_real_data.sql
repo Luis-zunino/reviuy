@@ -17,6 +17,9 @@
 -- "..., barrio o localidad, departamento, código postal, Uruguay".
 -- Devuelve NULL si el texto no tiene esa forma: mejor no mostrar un barrio que
 -- mostrar una calle como si lo fuera.
+-- El autor puede escribir cualquier texto en la dirección y ahí no se filtran
+-- insultos (hay calles como "Concha"), así que quien lo muestre fuera de la reseña
+-- debe pasar zone por text_validation_error (migración 001).
 create or replace function public.address_zone (
   p_address text,
   out zone text,
@@ -117,7 +120,8 @@ as $$
   )
   SELECT t.id, t.title::text, t.description::text, t.rating, t.likes, z.zone, z.region
   FROM top t
-  CROSS JOIN LATERAL public.address_zone(t.address_text) z
+  LEFT JOIN LATERAL public.address_zone(t.address_text) z
+    ON public.text_validation_error(z.zone) IS NULL
   ORDER BY t.score DESC, t.created_at DESC, t.id;
 $$;
 
@@ -137,18 +141,26 @@ returns table (
 ) language sql stable security definer
 set search_path = public, pg_temp
 as $$
-  SELECT
-    z.zone,
-    z.region,
-    count(*),
-    -- zone_rating es opcional: NULL si nadie calificó la zona
-    round(avg(r.zone_rating), 1),
-    (array_agg(r.title::text ORDER BY r.created_at DESC, r.id))[1]
-  FROM public.reviews r
-  CROSS JOIN LATERAL public.address_zone(r.address_text) z
-  WHERE r.deleted_at IS NULL AND z.zone IS NOT NULL
-  GROUP BY z.zone, z.region
-  ORDER BY count(*) DESC, max(r.created_at) DESC, z.zone
+  -- MATERIALIZED: agrupa primero, para filtrar insultos una vez por barrio y no
+  -- una por reseña (con un HAVING el planificador lo adelanta a cada fila).
+  WITH zones AS MATERIALIZED (
+    SELECT
+      z.zone,
+      z.region,
+      count(*) AS review_count,
+      -- zone_rating es opcional: NULL si nadie calificó la zona
+      round(avg(r.zone_rating), 1) AS avg_zone_rating,
+      (array_agg(r.title::text ORDER BY r.created_at DESC, r.id))[1] AS latest_review_title,
+      max(r.created_at) AS latest_at
+    FROM public.reviews r
+    CROSS JOIN LATERAL public.address_zone(r.address_text) z
+    WHERE r.deleted_at IS NULL AND z.zone IS NOT NULL
+    GROUP BY z.zone, z.region
+  )
+  SELECT t.zone, t.region, t.review_count, t.avg_zone_rating, t.latest_review_title
+  FROM zones t
+  WHERE public.text_validation_error(t.zone) IS NULL
+  ORDER BY t.review_count DESC, t.latest_at DESC, t.zone
   LIMIT least(greatest(coalesce(p_limit, 6), 1), 20);
 $$;
 

@@ -3,7 +3,7 @@ BEGIN;
 
 CREATE EXTENSION IF NOT EXISTS pgtap;
 
-SELECT plan(17);
+SELECT plan(19);
 
 -- Barrio y departamento: formatos reales de Nominatim
 SELECT is(
@@ -88,6 +88,22 @@ SELECT is((SELECT count(*) FROM public.get_top_review_zones(1)), 1::bigint, 'get
 SELECT throws_ok(
   $$SELECT * FROM public.address_zone('x')$$, '42501', NULL,
   'address_zone: es interna, anon no puede ejecutarla');
+
+-- La dirección no filtra insultos: no deben llegar a la home como si fueran un barrio
+RESET ROLE;
+UPDATE public.reviews SET address_text = 'x, Son unos putos ladrones, Montevideo'
+WHERE id = 'bbbbbbbb-0000-0000-0000-000000000004';
+SET LOCAL ROLE anon;
+
+SELECT results_eq(
+  $$SELECT zone, region FROM public.get_featured_reviews() WHERE title = 'Sin barrio'$$,
+  $$VALUES (NULL::text, NULL::text)$$,
+  'get_featured_reviews: con insultos en el barrio muestra la reseña sin barrio');
+
+SELECT results_eq(
+  'SELECT zone FROM public.get_top_review_zones()',
+  $$VALUES ('Pocitos'), ('Centro')$$,
+  'get_top_review_zones: omite barrios con insultos');
 
 SELECT * FROM finish();
 ROLLBACK;
