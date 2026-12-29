@@ -1,5 +1,7 @@
 // @vitest-environment jsdom
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, renderHook } from '@testing-library/react';
+import { createElement, type ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useCreateOrUpdateReviewForm } from '../useCreateOrUpdateReviewForm';
 
@@ -19,9 +21,14 @@ vi.mock('@/components/providers/AuthProvider', () => ({
 vi.mock('@/modules/property-reviews', () => ({
   useCheckUserReviewForAddress,
   useCreateReview: () => ({}),
+  useDeleteReviewImage: () => ({}),
   useUpdateReview: () => ({}),
   useUploadReviewImage: () => ({}),
 }));
+
+const queryClient = new QueryClient();
+const wrapper = ({ children }: { children: ReactNode }) =>
+  createElement(QueryClientProvider, { client: queryClient }, children);
 
 // El usuario ya reseñó el apartamento "1".
 const existingReview = { id: 'review-1' };
@@ -43,7 +50,7 @@ describe('useCreateOrUpdateReviewForm — aviso de duplicado', () => {
     });
 
   it('no consulta mientras no haya dirección elegida', () => {
-    renderHook(() => useCreateOrUpdateReviewForm({}));
+    renderHook(() => useCreateOrUpdateReviewForm({}), { wrapper });
 
     expect(useCheckUserReviewForAddress).toHaveBeenLastCalledWith(
       expect.objectContaining({ osmId: undefined })
@@ -51,7 +58,7 @@ describe('useCreateOrUpdateReviewForm — aviso de duplicado', () => {
   });
 
   it('no avisa por los valores intermedios al escribir', () => {
-    const { result } = renderHook(() => useCreateOrUpdateReviewForm({}));
+    const { result } = renderHook(() => useCreateOrUpdateReviewForm({}), { wrapper });
 
     type(result.current, '1');
     type(result.current, '12');
@@ -64,7 +71,7 @@ describe('useCreateOrUpdateReviewForm — aviso de duplicado', () => {
   });
 
   it('avisa cuando el valor final ya fue reseñado', () => {
-    const { result } = renderHook(() => useCreateOrUpdateReviewForm({}));
+    const { result } = renderHook(() => useCreateOrUpdateReviewForm({}), { wrapper });
 
     type(result.current, '1');
     act(() => vi.advanceTimersByTime(500));
