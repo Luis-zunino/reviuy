@@ -1,3 +1,4 @@
+import { DeleteObjectCommand } from '@aws-sdk/client-s3';
 import { describe, expect, it, beforeEach, vi } from 'vitest';
 
 const mockSend = vi.fn();
@@ -31,7 +32,13 @@ describe('deleteImage', () => {
 
     await deleteImage('images/to-delete.jpg');
 
-    expect(mockSend).toHaveBeenCalledTimes(1);
+    expect(DeleteObjectCommand).toHaveBeenCalledExactlyOnceWith({
+      Bucket: 'test-bucket',
+      Key: 'images/to-delete.jpg',
+    });
+    expect(mockSend).toHaveBeenCalledExactlyOnceWith(expect.anything(), {
+      abortSignal: expect.any(AbortSignal),
+    });
     expect(mockGetR2Client).toHaveBeenCalledTimes(1);
   });
 });

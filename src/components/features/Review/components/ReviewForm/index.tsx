@@ -39,6 +39,7 @@ import type { ReviewFormProps } from './types';
  * @param {Function} props.replace - Función para reemplazar habitaciones
  * @param {Function} props.onSelectAddress - Handler de selección de dirección
  * @param {Function} props.onSelectRealEstate - Handler de selección de inmobiliaria
+ * @param {Array} [props.existingImages] - Fotos ya publicadas (al editar)
  * @param {boolean} [props.isSubmitDisabled=false] - Deshabilita el botón de envío
  * @param {boolean} [props.isLoading=false] - Estado de carga
  *
@@ -52,6 +53,8 @@ import type { ReviewFormProps } from './types';
 export const ReviewForm = (props: ReviewFormProps) => {
   const {
     isLoading,
+    isError,
+    isSubmitting,
     fields,
     replace,
     form,
@@ -70,43 +73,56 @@ export const ReviewForm = (props: ReviewFormProps) => {
     handleClearRealEstate,
     onSelectRealEstate,
     queryValueRealEstate,
+    existingImages,
+    isPreparingImages,
+    setIsPreparingImages,
   } = props;
   return (
     <PageWithSidebar
       authIsRequired={true}
       isLoading={isLoading}
+      isError={isError}
+      errorTitle="No pudimos cargar la reseña"
+      errorSubTitle="Puede que haya sido eliminada o que haya un problema de conexión. Inténtalo de nuevo."
       title="Comparte tu experiencia"
       description="Busca una dirección y comparte tu experiencia para ayudar a otros."
     >
       <MultiForm
         onSubmit={handleSubmit(onSubmit)}
         formsChildren={[
-          <FirstForm
-            key="firstForm"
-            form={form}
-            open={open}
-            setOpen={setOpen}
-            queryValue={queryValue}
-            handleClear={handleClearAddress}
-            onSelectAddress={onSelectAddress}
-          />,
-          <SecondForm
-            key="secondForm"
-            control={form.control}
-            fields={fields}
-            replace={replace}
-            append={append}
-            remove={remove}
-          />,
-          <ThirdForm
-            key="thirdForm"
-            form={form}
-            open={openRealEstateModal}
-            setOpen={setOpenRealEstateModal}
-            handleClear={handleClearRealEstate}
-            onSelect={onSelectRealEstate}
-            queryValue={queryValueRealEstate}
-          />,
+          <fieldset key="firstForm" disabled={isSubmitting} className="min-w-0">
+            <FirstForm
+              isSaving={isSubmitting}
+              form={form}
+              existingImages={existingImages}
+              isPreparingImages={isPreparingImages}
+              setIsPreparingImages={setIsPreparingImages}
+              open={open}
+              setOpen={setOpen}
+              queryValue={queryValue}
+              handleClear={handleClearAddress}
+              onSelectAddress={onSelectAddress}
+            />
+          </fieldset>,
+          <fieldset key="secondForm" disabled={isSubmitting} className="min-w-0">
+            <SecondForm
+              control={form.control}
+              fields={fields}
+              replace={replace}
+              append={append}
+              remove={remove}
+            />
+          </fieldset>,
+          <fieldset key="thirdForm" disabled={isSubmitting} className="min-w-0">
+            <ThirdForm
+              form={form}
+              open={openRealEstateModal}
+              setOpen={setOpenRealEstateModal}
+              handleClear={handleClearRealEstate}
+              onSelect={onSelectRealEstate}
+              queryValue={queryValueRealEstate}
+            />
+          </fieldset>,
         ]}
         form={form}
         isSubmitDisabled={isSubmitDisabled}

@@ -173,20 +173,20 @@ Estos ítems cierran brechas visibles y reducen deuda técnica.
 - **Esfuerzo**: Medio (1-2 sprints)
 - **Beneficio**: Cierra los hallazgos de seguridad que quedaron abiertos tras la auditoría de la migración y de la app (oct 2026). Ya se corrigieron: borrado de imágenes ajenas en R2, rate limit evadible por errores, rate limit global de Google, fail-open de Redis en auth, privilegios residuales en tablas, retención de logs y auto-firma de términos (la firma ahora es server-side en `app_metadata` con service role).
 - **Alcance**:
-  - Imágenes: `limitInputPixels` y allowlist de formatos en `sharp`; verificar `is_mine` antes de procesar el archivo (evita DoS de memoria/CPU)
-  - Imágenes: cola de borrado de R2 (`storage_deletions` + trigger `AFTER DELETE` en `review_images` + job), para no dejar objetos huérfanos ni fotos públicas tras borrar una reseña o una cuenta
-  - Imágenes: derivar la URL de `R2_PUBLIC_URL + path` y restringir el host en el CHECK `review_images_url_matches_path`
+  - ~~Imágenes: `limitInputPixels` y allowlist de formatos en `sharp`; verificar `is_mine` antes de procesar el archivo~~ (✅ hecho dic 2026)
+  - ~~Imágenes: cola de borrado de R2~~ (✅ hecho dic 2026 — migración 002 + cron diario `/api/cron/storage-deletions`)
+  - ~~Imágenes: derivar la URL de `R2_PUBLIC_URL + path`~~ (✅ hecho dic 2026 — `getReviewImageUrl`; la columna `url` ya no se usa al mostrar)
   - Barrido de seguridad fresco después del merge de la rama de migración (post oct 2026): el audit inicial es anterior a los últimos ~100 commits — releer `lib/errors` (mensajes crudos de Postgres en `helpers.ts:181,187` vivos), el pipeline de imágenes y el RLS nuevo (ref F5-05 del PLAN-ACCION)
   - Errores: no devolver mensajes de Postgres al cliente (`lib/errors/helpers.ts`, `with-error-handler.util.ts`); mensaje genérico + log en servidor
   - Validación: `update-property-review` debe usar el resultado del parse; schemas con límites, enums, `uuid` y `.strict()`
   - CSP: nonce + `strict-dynamic` (quitar `'unsafe-inline'`), `form-action 'self'` y host de R2 en `img-src`. 🔥 El caso de uso: la cookie `sb-*-auth-token` (con refresh token) es `httpOnly:false` — un XSS ejecuta `document.cookie` y roba la sesión renovable indefinidamente; con la CSP sin inline, XSS deja de ser alcanzable (React escapa, pero la metadata/dep comprometida sigue siendo vector)
   - Base: eliminar policies inertes que serían peligrosas si se re-otorga DML (`rate_limits_*_own`, `security_logs_insert_authenticated`, `reviews_delete_own`, insert/delete de votos y favoritos)
-  - Menores: `import 'server-only'` en código con service_role; no usar `Cache-Control: public` en HTML autenticado; rate limit en borrado de imágenes; ~~aceptar términos server-side~~ (✅ hecho oct 2026 — `acceptTermsAction` en `app_metadata`); Sentry sin `sendDefaultPii`; verificar `Origin` en rutas API; `bodySizeLimit` de server actions acorde a 15 MB; completar `.env.example` (R2, service_role); opcional: `cookies.{ encode: 'tokens-only' }` en el client (refresh token fuera del alcance de JS, access token sigue en cookie de 1h)
+  - Menores: `import 'server-only'` en código con service_role; no usar `Cache-Control: public` en HTML autenticado; ~~rate limit en borrado de imágenes~~ (✅ hecho dic 2026); ~~aceptar términos server-side~~ (✅ hecho oct 2026 — `acceptTermsAction` en `app_metadata`); Sentry sin `sendDefaultPii`; verificar `Origin` en rutas API; `bodySizeLimit` de server actions acorde a 15 MB; completar `.env.example` (R2, service_role); opcional: `cookies.{ encode: 'tokens-only' }` en el client (refresh token fuera del alcance de JS, access token sigue en cookie de 1h)
   - Verificar en Supabase cloud: `pg_cron` habilitado y jobs agendados; deshabilitar `pg_graphql` si no se usa
   - Correr semgrep (`pnpm security:semgrep`) en CI; hoy no está instalado
 - **Criterios de aceptación**:
-  - [ ] Una imagen enorme (bomba de píxeles) se rechaza sin agotar memoria
-  - [ ] Borrar una reseña o una cuenta elimina sus objetos de R2 (o quedan encolados)
+  - [x] Una imagen enorme (bomba de píxeles) se rechaza sin agotar memoria
+  - [x] Borrar una reseña o una cuenta elimina sus objetos de R2 (o quedan encolados)
   - [ ] Ninguna respuesta de API expone mensajes internos de Postgres
   - [ ] La CSP no usa `'unsafe-inline'` en `script-src`
   - [ ] No quedan policies sin grant que la respalden
@@ -204,16 +204,16 @@ Estos ítems cierran brechas visibles y reducen deuda técnica.
 - **Beneficio**: Reseñas más ricas, mayor confianza del lector.
 - **Alcance**:
   - UI de upload en wizard de creación/edición de reseña
-  - Almacenamiento en Supabase Storage (ya configurado en `next.config.ts`)
+  - Almacenamiento en Cloudflare R2 (10 GB gratis, sin costo de descarga)
   - Galería de imágenes en detalle de reseña
   - Validación: máximo N imágenes, tamaño máximo, formatos permitidos
   - Optimización de imágenes con `sharp` (ya en dependencias)
 - **Criterios de aceptación**:
-  - [ ] El usuario puede subir hasta 5 imágenes por reseña
-  - [ ] Las imágenes se muestran en el detalle de la reseña
-  - [ ] Formatos soportados: jpg, png, webp
-  - [ ] Tamaño máximo: 5MB por imagen
-  - [ ] Las imágenes se optimizan automáticamente
+  - [x] El usuario puede subir hasta 5 imágenes por reseña
+  - [x] Las imágenes se muestran en el detalle de la reseña
+  - [x] Formatos soportados: jpg, png, webp
+  - [x] Tamaño máximo: 15 MB por archivo elegido; se comprime en el navegador a 1600 px
+  - [x] Las imágenes se optimizan automáticamente
 - **Dependencias**: Tabla `review_images` ya existe (migración 010)
 
 #### EPIC-05: Paginación de inmobiliarias

@@ -25,6 +25,12 @@ function buildRateLimiters(): Record<RateLimitType, Ratelimit> {
       limiter: Ratelimit.slidingWindow(5, '10 s'),
     }),
 
+    // Una reseña admite 5 fotos y cada una es una acción: deja margen para editar y reintentar.
+    review_image: new Ratelimit({
+      redis,
+      limiter: Ratelimit.slidingWindow(20, '1 m'),
+    }),
+
     sensitive: new Ratelimit({
       redis,
       limiter: Ratelimit.slidingWindow(3, '1 h'),

@@ -4,6 +4,7 @@ export * from './review-interactions.actions';
 export * from './checkUserReviewForAddress.hook';
 export * from './createReview.hook';
 export * from './deleteReview.hook';
+export * from './deleteReviewImage.hook';
 export * from './getReviewById.hook';
 export * from './getReviewsByAddress.hook';
 export * from './getReviewsByRealEstateId.hook';
