@@ -325,6 +325,8 @@ export const useCreateOrUpdateReviewForm = (props: UseCreateOrUpdateReviewFormPr
   useEffect(() => {
     if (!isAuthenticated || !existingReview) return;
 
+    if (isSavingRef.current) return;
+
     if (reviewId && existingReview.id === reviewId) return;
 
     toast.warning('Ya has reseñado esta propiedad', {

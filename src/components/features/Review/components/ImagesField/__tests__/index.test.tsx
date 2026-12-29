@@ -63,6 +63,26 @@ describe('ImagesField', () => {
     expect(screen.getByTestId('images')).toHaveTextContent(/^b\.jpg$/);
   });
 
+  it('comprime de a una foto para no agotar la memoria', async () => {
+    let active = 0;
+    let maxActive = 0;
+    vi.mocked(compressImage).mockImplementation(async (file) => {
+      active += 1;
+      maxActive = Math.max(maxActive, active);
+      await new Promise((resolve) => setTimeout(resolve, 5));
+      active -= 1;
+      return file;
+    });
+    render(<Harness />);
+
+    selectFiles([photo('a.jpg'), photo('b.jpg'), photo('c.jpg')]);
+
+    await waitFor(() =>
+      expect(screen.getByTestId('images')).toHaveTextContent('a.jpg,b.jpg,c.jpg')
+    );
+    expect(maxActive).toBe(1);
+  });
+
   it('cuenta las fotos publicadas dentro del máximo', async () => {
     render(<Harness images={existing(4)} />);
 

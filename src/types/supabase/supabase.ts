@@ -529,18 +529,21 @@ export type Database = {
         Row: {
           created_at: string;
           id: number;
+          is_reservation: boolean;
           not_before: string;
           path: string;
         };
         Insert: {
           created_at?: string;
           id?: never;
+          is_reservation?: boolean;
           not_before?: string;
           path: string;
         };
         Update: {
           created_at?: string;
           id?: never;
+          is_reservation?: boolean;
           not_before?: string;
           path?: string;
         };
@@ -1123,6 +1126,7 @@ export type Database = {
       };
       cleanup_old_security_logs: { Args: never; Returns: undefined };
       cleanup_test_data: { Args: never; Returns: undefined };
+      consume_review_image_upload_quota: { Args: never; Returns: boolean };
       create_real_estate: {
         Args: { p_description?: string; p_name: string };
         Returns: Json;

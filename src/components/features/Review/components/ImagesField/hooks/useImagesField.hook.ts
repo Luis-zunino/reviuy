@@ -36,11 +36,14 @@ export const useImagesField = ({
     if (selected.length === 0) return;
 
     setIsPreparing(true);
-    const results = await Promise.allSettled(selected.map(compressImage));
-
-    const compressed = results.flatMap((result) =>
-      result.status === 'fulfilled' ? [result.value] : []
-    );
+    const compressed: File[] = [];
+    for (const file of selected) {
+      try {
+        compressed.push(await compressImage(file));
+      } catch {
+        // Se informa abajo, en un único aviso.
+      }
+    }
 
     if (compressed.length < selected.length) {
       toast.error('Algunas fotos no se pudieron leer', {

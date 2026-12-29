@@ -3,7 +3,7 @@ BEGIN;
 
 CREATE EXTENSION IF NOT EXISTS pgtap;
 
-SELECT plan(15);
+SELECT plan(20);
 
 INSERT INTO auth.users (id, email) VALUES
   ('33333333-3333-3333-3333-333333333333', 'fotos-a@example.com'),
@@ -18,9 +18,9 @@ VALUES
    'Resena de otra persona', 'Descripcion suficientemente larga', 4, 'Calle Dos 2', 'W900002', -34.9, -56.1, 'house');
 
 -- El servidor reserva el path antes de subir; guardar la fila cancela la reserva.
-INSERT INTO public.storage_deletions (path, not_before) VALUES
-  ('reviews/W900001/aaaaaaaa-0000-0000-0000-000000000001/1.webp', now() + interval '1 hour'),
-  ('reviews/W900001/aaaaaaaa-0000-0000-0000-000000000001/huerfana.webp', now() + interval '1 hour');
+INSERT INTO public.storage_deletions (path, is_reservation, not_before) VALUES
+  ('reviews/W900001/aaaaaaaa-0000-0000-0000-000000000001/1.webp', true, now() + interval '1 hour'),
+  ('reviews/W900001/aaaaaaaa-0000-0000-0000-000000000001/huerfana.webp', true, now() + interval '1 hour');
 
 INSERT INTO public.review_images (review_id, url, path, "order")
 SELECT r.id, 'https://cdn.example.com/' || p.path, p.path, g - 1
@@ -48,6 +48,26 @@ SELECT set_config('request.jwt.claims',
   '{"sub":"33333333-3333-3333-3333-333333333333","role":"authenticated"}', true);
 SET LOCAL ROLE authenticated;
 DELETE FROM public.review_images WHERE path LIKE 'reviews/W90000%/1.webp';
+
+-- Una foto borrada no se puede volver a publicar mientras su archivo siga en R2.
+PREPARE reinsertar AS INSERT INTO public.review_images (review_id, url, path, "order")
+  SELECT 'aaaaaaaa-0000-0000-0000-000000000001', 'https://cdn.example.com/' || path, path, 0
+  FROM (SELECT 'reviews/W900001/aaaaaaaa-0000-0000-0000-000000000001/1.webp' AS path) p;
+SELECT throws_ok('reinsertar', 'P0001', 'La imagen está pendiente de borrado.',
+  'review_images: no se puede reinsertar una foto con borrado pendiente');
+RESET ROLE;
+UPDATE public.storage_deletions SET not_before = now() + interval '1 hour'
+WHERE path = 'reviews/W900001/aaaaaaaa-0000-0000-0000-000000000001/1.webp';
+SET LOCAL ROLE authenticated;
+SELECT throws_ok('reinsertar', 'P0001', 'La imagen está pendiente de borrado.',
+  'review_images: tampoco si el cron postergó el borrado tras un fallo');
+
+-- La cuota se consume antes de subir el archivo.
+SELECT is((SELECT count(*)::int FROM generate_series(1, 30)
+  WHERE public.consume_review_image_upload_quota()), 30, 'cuota de subida: permite 30 por hora');
+SELECT is(public.consume_review_image_upload_quota(), false, 'cuota de subida: rechaza la siguiente');
+SELECT ok(NOT has_function_privilege('anon', 'public.consume_review_image_upload_quota()', 'EXECUTE'),
+  'cuota de subida: anon no puede ejecutarla');
 
 -- Paths que romperían el borrado en R2 o la cola.
 SELECT throws_ok(

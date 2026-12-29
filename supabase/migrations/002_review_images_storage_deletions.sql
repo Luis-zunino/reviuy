@@ -22,6 +22,12 @@ create table if not exists public.storage_deletions (
   not_before timestamptz not null default now()
 );
 
+-- Distingue una reserva de subida (la cancela guardar la fila) de un borrado pedido
+-- (definitivo). not_before no alcanza: el cron también posterga a futuro los borrados
+-- que fallan.
+alter table public.storage_deletions
+  add column if not exists is_reservation boolean not null default false;
+
 comment on table public.storage_deletions is
   'Objetos de R2 pendientes de borrar. Solo service_role (servidor de la app).';
 
@@ -73,20 +79,46 @@ create trigger limit_review_image_inserts_trigger
   for each row
   execute function public.limit_review_image_inserts();
 
+-- El trigger actúa cuando el archivo ya está en R2: solo con él, una cuenta que agotó
+-- su límite podía seguir subiendo objetos huérfanos. El servidor consume esta cuota
+-- antes de subir. Usa un contador propio para no contar dos veces cada foto.
+create or replace function public.consume_review_image_upload_quota () returns boolean
+language plpgsql security definer
+set search_path = public, pg_temp
+as $function$
+begin
+  if auth.uid() is null then
+    return false;
+  end if;
+  return public.check_rate_limit('reserve_review_image', 30, 60);
+end;
+$function$;
+
+revoke execute on function public.consume_review_image_upload_quota() from public, anon;
+grant execute on function public.consume_review_image_upload_quota() to authenticated;
+
 -- -----------------------------------------------------------------------------
 -- Sincronización entre review_images y la cola
 -- -----------------------------------------------------------------------------
 -- SECURITY DEFINER: quien toca review_images (authenticated) no accede a la cola.
+-- Insertar solo cancela una reserva vigente. Si el path tiene un borrado pendiente se
+-- rechaza: si no, el dueño podía reinsertar por REST una foto quitada por un
+-- administrador y volver a publicarla antes de que corriera el cron.
 create or replace function public.sync_review_image_deletion () returns trigger
 language plpgsql security definer
 set search_path = public, pg_temp
 as $function$
 begin
   if tg_op = 'INSERT' then
-    delete from public.storage_deletions where path = new.path;
+    delete from public.storage_deletions
+    where path = new.path and is_reservation and not_before > now();
+
+    if exists (select 1 from public.storage_deletions where path = new.path) then
+      raise exception 'La imagen está pendiente de borrado.' using errcode = 'P0001';
+    end if;
   else
     insert into public.storage_deletions (path) values (old.path)
-    on conflict (path) do update set not_before = now();
+    on conflict (path) do update set not_before = now(), is_reservation = false;
   end if;
   return null;
 end;

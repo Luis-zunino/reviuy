@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { toast } from 'sonner';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ReviewPublicWithRelations } from '@/modules/property-reviews';
 import { ImagesField } from '../../components/ImagesField';
@@ -8,6 +9,7 @@ import { compressImage } from '../../utils/compressImage.util';
 import { useCreateOrUpdateReviewForm } from '../useCreateOrUpdateReviewForm';
 
 const mocks = vi.hoisted(() => ({
+  checkExisting: vi.fn(),
   create: vi.fn(),
   update: vi.fn(),
   upload: vi.fn(),
@@ -25,7 +27,7 @@ vi.mock('@/components/providers/AuthProvider', () => ({
   useAuthContext: () => ({ isAuthenticated: true }),
 }));
 vi.mock('@/modules/property-reviews', () => ({
-  useCheckUserReviewForAddress: () => ({ data: null }),
+  useCheckUserReviewForAddress: () => ({ data: mocks.checkExisting() }),
   useCreateReview: () => ({ mutateAsync: mocks.create }),
   useUpdateReview: () => ({ mutateAsync: mocks.update }),
   useUploadReviewImage: () => ({ mutateAsync: mocks.upload }),
@@ -106,6 +108,7 @@ describe('useCreateOrUpdateReviewForm (edición con fotos)', () => {
   beforeEach(() => {
     vi.resetAllMocks();
     vi.mocked(compressImage).mockImplementation(async (file) => file);
+    mocks.checkExisting.mockReturnValue(null);
     mocks.update.mockResolvedValue({ success: true, data: { id: 'review-1' } });
     mocks.upload.mockResolvedValue({ success: true });
     mocks.remove.mockResolvedValue({ success: true });
@@ -155,6 +158,29 @@ describe('useCreateOrUpdateReviewForm (edición con fotos)', () => {
     expect(mocks.replace).toHaveBeenCalledExactlyOnceWith('/review/review-1/details');
     expect(queryClient.invalidateQueries).toHaveBeenCalledTimes(1);
     expect(saveButton()).toBeDisabled();
+  });
+
+  it('avisa que ya existe otra reseña en la dirección, pero no mientras guarda', async () => {
+    const upload = deferred<unknown>();
+    mocks.upload.mockReturnValue(upload.promise);
+    const { rerender, unmount } = render(withClient(createReview()));
+    selectPhoto();
+    await screen.findByAltText('Foto nueva 1');
+    fireEvent.click(saveButton());
+    await waitFor(() => expect(mocks.upload).toHaveBeenCalled());
+
+    // Al publicar, la consulta se refresca y encuentra la reseña recién creada.
+    mocks.checkExisting.mockReturnValue({ id: 'recien-creada' });
+    rerender(withClient(createReview({ likes: 1 })));
+    await act(async () => upload.resolve({}));
+    expect(toast.warning).not.toHaveBeenCalled();
+    unmount();
+
+    render(withClient(createReview()));
+    expect(toast.warning).toHaveBeenCalledExactlyOnceWith(
+      'Ya has reseñado esta propiedad',
+      expect.anything()
+    );
   });
 
   it('no acepta fotos nuevas mientras guarda, porque ya no se subirían', async () => {

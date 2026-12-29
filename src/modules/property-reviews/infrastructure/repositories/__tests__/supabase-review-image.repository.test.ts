@@ -143,6 +143,22 @@ describe('SupabaseReviewImageRepository', () => {
       contentType: 'image/webp',
     };
 
+    beforeEach(() => {
+      mockSupabase.rpc.mockResolvedValue({ data: true, error: null });
+    });
+
+    it.each([
+      [{ data: false, error: null }, 'Demasiadas imágenes'],
+      [{ data: null, error: { message: 'x' } }, 'Error al verificar el límite'],
+    ])('does not reserve or upload without quota (%j)', async (quota, message) => {
+      mockSupabase.rpc.mockResolvedValue(quota);
+
+      await expect(repository.upload(validInput)).rejects.toThrow(message);
+      expect(mockSupabase.rpc).toHaveBeenCalledWith('consume_review_image_upload_quota');
+      expect(reserveUpload).not.toHaveBeenCalled();
+      expect(uploadImage).not.toHaveBeenCalled();
+    });
+
     it('stores the file under the review path and saves the row', async () => {
       const insertBuilder = createMockBuilder({ id: 'img-1' });
       mockSupabase.from.mockReturnValueOnce(insertBuilder);

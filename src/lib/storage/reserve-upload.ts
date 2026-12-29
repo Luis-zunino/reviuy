@@ -12,7 +12,11 @@ const RESERVATION_MS = 60 * 60 * 1000;
 export async function reserveUpload(path: string): Promise<void> {
   const { error } = await createSupabaseAdminClient()
     .from('storage_deletions')
-    .insert({ path, not_before: new Date(Date.now() + RESERVATION_MS).toISOString() });
+    .insert({
+      path,
+      is_reservation: true,
+      not_before: new Date(Date.now() + RESERVATION_MS).toISOString(),
+    });
 
   if (error) {
     throw createError('INTERNAL_ERROR', 'No se pudo preparar la subida de la imagen.');

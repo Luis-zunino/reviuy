@@ -61,6 +61,19 @@ export class SupabaseReviewImageRepository implements ReviewImageRepository {
   }
 
   async upload(input: UploadReviewImageInput): Promise<UploadReviewImageResult> {
+    // Antes de subir: el límite del trigger recién actúa al insertar, con el archivo ya en R2.
+    const { data: hasQuota, error: quotaError } = await this.supabase.rpc(
+      'consume_review_image_upload_quota'
+    );
+
+    if (quotaError) {
+      throw createError('INTERNAL_ERROR', 'Error al verificar el límite de imágenes.');
+    }
+
+    if (!hasQuota) {
+      throw createError('RATE_LIMIT', 'Demasiadas imágenes. Intenta más tarde.');
+    }
+
     const ext = input.filename.split('.').pop() ?? 'jpg';
     const uniqueName = `${Date.now()}-${randomUUID()}.${ext}`;
     const path = `reviews/${input.osmId}/${input.reviewId}/${uniqueName}`;

@@ -16,6 +16,7 @@ describe('reserveUpload', () => {
 
     const [row] = insert.mock.calls[0];
     expect(row.path).toBe('reviews/a.webp');
+    expect(row.is_reservation).toBe(true);
     expect(Date.parse(row.not_before)).toBeGreaterThan(Date.now() + 30 * 60 * 1000);
   });
 
