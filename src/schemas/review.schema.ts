@@ -1,3 +1,5 @@
+import { apartmentNumberRefinement } from './_shared/apartment-number.refinement';
+import { contactDataRefinement } from './_shared/contact-data.refinement';
 import { textValidationRefinement } from './_shared/text-validation.refinement';
 import { MAX_IMAGES_PER_REVIEW } from '@/constants/review-images.constants';
 import * as z from 'zod';
@@ -54,7 +56,10 @@ export const formReviewSchema = z.object({
   property_type: z
     .string({ message: 'Este campo es necesario' })
     .min(1, 'Debes indicar el tipo de propiedad'),
-  address_text: z.string({ message: 'Este campo es necesario' }).min(1, 'El campo es requerido'),
+  address_text: z
+    .string({ message: 'Este campo es necesario' })
+    .min(1, 'El campo es requerido')
+    .superRefine(contactDataRefinement),
   osm_id: z.string().min(1, 'El campo es requerido'),
   osm_type: z.string().optional(),
   latitude: z.string().min(1),
@@ -73,6 +78,7 @@ export const formReviewSchema = z.object({
     .string()
     .trim()
     .max(10, 'El número de apartamento es muy largo')
+    .superRefine(apartmentNumberRefinement)
     .optional()
     .or(z.literal('')),
   images: z
@@ -95,11 +101,11 @@ export type ReviewRoomSchema = z.infer<typeof formReviewRoomSchema>;
 
 // Schema para validar datos después de formatDataToBackend (con latitude/longitude como números)
 export const backendReviewSchema = z.object({
-  title: z.string().min(10).max(100),
-  description: z.string().min(20).max(800),
+  title: z.string().min(10).max(100).superRefine(textValidationRefinement),
+  description: z.string().min(20).max(800).superRefine(textValidationRefinement),
   rating: z.number().min(1).max(5),
   property_type: z.string().optional().nullable(),
-  address_text: z.string().min(1),
+  address_text: z.string().min(1).superRefine(contactDataRefinement),
   // Mismo formato que el CHECK de reviews.address_osm_id (N/W/R + id numérico)
   address_osm_id: z
     .string()
@@ -113,8 +119,8 @@ export const backendReviewSchema = z.object({
   summer_comfort: z.string().optional(),
   humidity: z.string().optional(),
   real_estate_id: z.string().optional().nullable(),
-  real_estate_experience: z.string().optional().nullable(),
-  apartment_number: z.string().optional().nullable(),
+  real_estate_experience: z.string().optional().nullable().superRefine(textValidationRefinement),
+  apartment_number: z.string().superRefine(apartmentNumberRefinement).optional().nullable(),
   review_rooms: z
     .array(
       z.object({

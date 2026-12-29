@@ -31,11 +31,49 @@ describe('useCheckUserReviewForAddress', () => {
 
     expect(mockUseQuery).toHaveBeenCalledWith(
       expect.objectContaining({
-        queryKey: [REVIEW_KEYS.checkUserReviewForAddress, 'osm-123'],
+        queryKey: [REVIEW_KEYS.checkUserReviewForAddress, 'osm-123', null, null],
         enabled: true,
       })
     );
     expect(result.current.data).toEqual(mockData);
+  });
+
+  it('incluye tipo y apartamento recortado en la query', () => {
+    (mockUseQuery as any).mockReturnValue({ data: null, isLoading: false, error: null });
+
+    renderHook(() =>
+      useCheckUserReviewForAddress({
+        osmId: 'osm-123',
+        propertyType: 'apartment',
+        apartmentNumber: ' 3A ',
+      })
+    );
+
+    expect(mockUseQuery).toHaveBeenCalledWith(
+      expect.objectContaining({
+        queryKey: [REVIEW_KEYS.checkUserReviewForAddress, 'osm-123', 'apartment', '3A'],
+        enabled: true,
+      })
+    );
+  });
+
+  it('ignora el apartamento para casas y habitaciones', () => {
+    (mockUseQuery as any).mockReturnValue({ data: null, isLoading: false, error: null });
+
+    renderHook(() =>
+      useCheckUserReviewForAddress({
+        osmId: 'osm-123',
+        propertyType: 'house',
+        apartmentNumber: '3A',
+      })
+    );
+
+    expect(mockUseQuery).toHaveBeenCalledWith(
+      expect.objectContaining({
+        queryKey: [REVIEW_KEYS.checkUserReviewForAddress, 'osm-123', 'house', null],
+        enabled: true,
+      })
+    );
   });
 
   it('disables query when osmId is not provided', () => {

@@ -5,7 +5,6 @@ import { LazyMapComponent, StarRatingDisplay } from '@/components/common';
 import { MapPinned, Calendar, Home, DoorClosed } from 'lucide-react';
 import { Card, CardContent } from '@/components/ui/card';
 import type { ReviewSidebarProps } from './types';
-import { PropertyType } from '@/enums';
 import { translatePropertyType } from '@/utils/translatePropertyType.util';
 
 export const ReviewSidebar = ({ review }: ReviewSidebarProps) => {
@@ -52,13 +51,13 @@ export const ReviewSidebar = ({ review }: ReviewSidebarProps) => {
               </div>
             </div>
 
-            {review?.property_type !== PropertyType.HOUSE ? (
+            {review?.apartment_number ? (
               <div className="flex items-center gap-3 pt-4">
                 <DoorClosed className="size-4 text-muted-foreground shrink-0" />
                 <div className="flex flex-col gap-1">
                   <span className="text-xs text-muted-foreground">Nº de apartamento</span>
                   <span className="text-sm font-medium text-foreground capitalize">
-                    {review?.apartment_number || 'N/A'}
+                    {review.apartment_number}
                   </span>
                 </div>
               </div>

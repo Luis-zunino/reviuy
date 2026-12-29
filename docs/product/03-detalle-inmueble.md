@@ -31,8 +31,8 @@ El CTA principal del detalle valida antes de navegar:
 | Situación | Comportamiento |
 |---|---|
 | Usuario anónimo | Redirige a `/login` |
-| Ya tiene una reseña en esta dirección | Toast: *"Ya has reseñado esta propiedad. Solo puedes escribir una reseña por propiedad…"* |
-| Puede reseñar | Navega al formulario `/review/create` (la dirección debe buscarse de nuevo dentro del formulario) |
+| Ya tiene una reseña de casa o habitación en esta dirección | Toast: *"Ya has reseñado esta propiedad. Solo puedes escribir una reseña por propiedad…"* |
+| Puede reseñar (incluye otro apartamento del mismo edificio) | Navega al formulario `/review/create` (la dirección debe buscarse de nuevo dentro del formulario) |
 
 ### Excepciones
 
@@ -41,7 +41,7 @@ El CTA principal del detalle valida antes de navegar:
 ### Reglas
 
 - Listado completo sin paginación.
-- Una sola reseña por usuario y dirección (regla dura; ver flujo 04).
+- Una sola reseña por usuario y propiedad: por dirección en casas y habitaciones, por apartamento en edificios (regla dura; ver flujo 04).
 
 ---
 

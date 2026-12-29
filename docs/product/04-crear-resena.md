@@ -2,12 +2,12 @@
 
 ## Propósito
 
-Capturar la experiencia de un inquilino sobre una dirección (y opcionalmente su inmobiliaria) mediante un asistente guiado de 3 pasos, garantizando calidad de contenido y la regla de **una reseña por usuario y dirección**.
+Capturar la experiencia de un inquilino sobre una dirección (y opcionalmente su inmobiliaria) mediante un asistente guiado de 3 pasos, garantizando calidad de contenido y la regla de **una reseña por usuario y propiedad**.
 
 ## Actores y precondiciones
 
 - Solo usuarios autenticados. Las rutas de creación/edición están protegidas: un anónimo es enviado a `/login?redirectTo=...`.
-- El usuario no debe tener otra reseña en esa misma dirección.
+- El usuario no debe tener otra reseña de esa misma propiedad (ver reglas de negocio).
 - Punto de entrada típico: botón "Escribir reseña" del navbar o CTA "Compartí tu experiencia" en el detalle de una dirección.
 
 ## Flujo principal — Wizard de 3 pasos (`/review/create`)
@@ -47,9 +47,10 @@ Validaciones automáticas sobre los textos libres: se bloquean datos personales,
 
 | Regla | Aplicación |
 |---|---|
-| Una sola reseña por usuario y dirección | Prevenida en la UI antes de entrar al formulario y reforzada en base de datos. Error: *"Ya has publicado una reseña para esta propiedad…"* |
+| Una sola reseña por usuario y propiedad | Casas y habitaciones: una por dirección. Edificios: una por dirección + apartamento (sin número cuenta como una "general"). Una reseña de casa o habitación bloquea cualquier otra en esa dirección. La UI lo advierte y la base de datos lo impide |
 | Límite anti-spam | Máximo 5 publicaciones por usuario cada 10 segundos |
-| Contenido sin datos personales | Bloqueo automático de teléfonos, documentos, etc. |
+| Apartamento opcional | Solo para apartamentos: casas y habitaciones no lo llevan. Si el autor escribe el número, se muestra en la reseña (el formulario lo avisa); si no, no aparece. No admite teléfonos ni documentos (7 dígitos o más). Puede borrarlo al editar. Al eliminar la cuenta se quita de sus reseñas |
+| Contenido sin datos personales | Bloqueo automático de insultos, teléfonos, documentos y correos en el formulario, el servidor y la base de datos. En la dirección no se filtran insultos, porque hay calles reales que coinciden |
 | Imágenes | El backend soporta subida (JPG/PNG/WebP hasta 15 MB, reprocesadas), pero hoy **no hay campo visible** para hacerlo |
 
 ## Editar reseña propia
@@ -87,7 +88,8 @@ Mismo modelo aplicado a inmobiliarias, con formulario propio:
 | Situación | Comportamiento |
 |---|---|
 | Anónimo intenta crear | Redirect a login con retorno al formulario |
-| Ya reseñó esa dirección | Toast de advertencia; no entra al wizard |
+| Ya reseñó esa casa o habitación | Toast de advertencia; no entra al wizard desde el detalle de la dirección |
+| Ya reseñó ese apartamento | Toast de advertencia dentro del formulario; la base de datos rechaza la publicación |
 | Paso incompleto | Toast de error, permanece en el paso |
 | Dirección sin resultados en OSM | No puede avanzar: el campo dirección es obligatorio |
 
@@ -95,5 +97,5 @@ Mismo modelo aplicado a inmobiliarias, con formulario propio:
 
 - Wizard: `src/components/features/Review/components/MultiForm/` (FirstForm, SecondForm, ThirdForm), navegación en `useMultiForm.hook.ts`
 - Server action: `createReviewAction` (módulo `property-reviews`)
-- RPC de creación: `create_review` (una reseña por usuario/dirección validada en `supabase/migrations/003_functions_core.sql`)
+- RPC de creación: `create_review` (una reseña por usuario/propiedad validada en `supabase/migrations/001_squash_init_schema.sql`)
 - Validación de textos: `textValidationRefinement`, schemas Zod en `src/schemas/`

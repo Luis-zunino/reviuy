@@ -351,7 +351,7 @@ COMMENT on column public.reviews.created_at is 'Fecha de creación.';
 
 COMMENT on column public.reviews.updated_at is 'Fecha de última actualización (trigger).';
 
-COMMENT on column public.reviews.apartment_number is 'Número de apartamento (si aplica).';
+COMMENT on column public.reviews.apartment_number is 'Número de apartamento (opcional). Si el autor lo escribe es público; puede borrarlo al editar.';
 
 COMMENT on column public.reviews.real_estate_experience is 'Experiencia con la inmobiliaria (texto adicional). Opcional. Máximo 200 caracteres.';
 
@@ -660,6 +660,55 @@ comment on FUNCTION public.log_security_event is
   'Logging de seguridad con SECURITY INVOKER. Las funciones que la llaman deben tener permiso de INSERT en security_logs.';
 
 -- =============================================================================
+-- 6a-bis. text_validation_error
+-- =============================================================================
+-- Devuelven el motivo por el que un texto público no se admite, o NULL si es válido.
+-- La API de Supabase permite llamar a las RPC sin pasar por la app, así que el
+-- filtro debe estar también aquí. Mantener alineado con
+-- src/utils/textValidation.util.ts (la app suma además la lista en inglés de
+-- bad-words). Varios campos: unirlos con ' | ' para que no se combinen dígitos.
+
+-- Solo datos de contacto. Se usa sola en las direcciones: hay calles reales que
+-- coinciden con la lista de insultos (p. ej. "Concha").
+create or replace function public.contact_data_error (p_text text) returns text
+language sql immutable security invoker
+set search_path = public, pg_temp
+as $function$
+  select case
+    when p_text ~ '\y0?9\d{7,8}\y'                      -- celular: 091234567
+      or p_text ~ '\y0?[2-4]\d{6,7}\y'                  -- fijo: 24001234
+      or p_text ~ '\y0[\s.-]?9([\s.-]?\d){7}\y'         -- celular: 099 12 34 56, 09.123.45.67
+      or p_text ~ '\+?598([\s.-]?\d){8,9}\y'            -- +598 91234567, +598 99 12 34 56
+      or p_text ~ '\(\d{2,4}\)\s?\d{3,4}[-\s]?\d{4}'    -- (091) 234-5678
+      or p_text ~ '\d{3}[-\s]?\d{3}[-\s]?\d{3,4}'       -- 091-234-567
+      then 'El texto contiene números telefónicos'
+    when p_text ~ '\y\d\.\d{3}\.\d{3}-\d\y'             -- cédula: 1.234.567-8
+      or p_text ~ '\y\d{7,8}\y'                         -- cédula sin formato
+      or p_text ~ '\y[A-Z]{2}\d{6,7}\y'                 -- pasaporte: AA123456
+      then 'El texto contiene números de documento'
+    when p_text ~ '[\w+-]@[\w-]+\.\w'                   -- nombre@correo.com
+      then 'El texto contiene correos electrónicos'
+  end;
+$function$;
+
+comment on function public.contact_data_error is
+  'Motivo por el que un texto público contiene datos de contacto (teléfonos, documentos, correos) o NULL. Interna: la usan las RPC de escritura.';
+
+create or replace function public.text_validation_error (p_text text) returns text
+language sql immutable security invoker
+set search_path = public, pg_temp
+as $function$
+  select case
+    when p_text ~* '\y(puta|puto|mierda|carajo|boludo|boluda|pelotudo|concha|verga|choto|pija|sorete|boba|bobo|pelotuda)s?\y'
+      then 'El texto contiene lenguaje inapropiado'
+    else public.contact_data_error(p_text)
+  end;
+$function$;
+
+comment on function public.text_validation_error is
+  'Motivo por el que un texto público no se admite (insultos, teléfonos, documentos, correos) o NULL. Interna: la usan las RPC de escritura.';
+
+-- =============================================================================
 -- 6b. check_rate_limit (versión final from 015, con e2e bypass)
 -- =============================================================================
 create or replace function public.check_rate_limit (
@@ -949,18 +998,22 @@ set row_security = on
 as $function$ BEGIN
   -- Fix A3 (privacidad): el snapshot JSON excluye user_id. La autoría queda solo
   -- en changed_by (FK ON DELETE SET NULL), así al borrar la cuenta la auditoría
-  -- queda anonimizada como promete la política de privacidad.
+  -- queda anonimizada como promete la política de privacidad. apartment_number
+  -- tampoco se copia: si el autor lo borra, no debe sobrevivir en la auditoría.
   IF (TG_OP = 'UPDATE' AND OLD IS DISTINCT FROM NEW) THEN
     INSERT INTO public.review_audit (
       review_id, old_data, new_data, changed_by, change_type
     ) VALUES (
-      OLD.id, to_jsonb(OLD) - 'user_id', to_jsonb(NEW) - 'user_id', auth.uid(), 'update'
+      OLD.id,
+      to_jsonb(OLD) - 'user_id' - 'apartment_number',
+      to_jsonb(NEW) - 'user_id' - 'apartment_number',
+      auth.uid(), 'update'
     );
   ELSIF (TG_OP = 'INSERT') THEN
     INSERT INTO public.review_audit (
       review_id, new_data, changed_by, change_type
     ) VALUES (
-      NEW.id, to_jsonb(NEW) - 'user_id', auth.uid(), 'create'
+      NEW.id, to_jsonb(NEW) - 'user_id' - 'apartment_number', auth.uid(), 'create'
     );
   END IF;
   RETURN COALESCE(NEW, OLD);
@@ -1608,6 +1661,12 @@ BEGIN
 
     END IF;
 
+    -- Contenido: sin insultos, teléfonos ni documentos
+    IF text_validation_error(concat_ws(' | ', p_title, p_description)) IS NOT NULL THEN
+      RETURN json_build_object('success', false, 'error',
+        text_validation_error(concat_ws(' | ', p_title, p_description)));
+    END IF;
+
     -- Validar rating
     IF p_rating < 1 OR p_rating > 5 THEN
         RETURN json_build_object('success', FALSE, 'error', 'El rating debe estar entre 1 y 5');
@@ -1691,6 +1750,12 @@ BEGIN
   IF p_rating IS NOT NULL AND (p_rating < 1 OR p_rating > 5) THEN
     RETURN json_build_object('success', false, 'error', 'La calificación debe estar entre 1 y 5');
   END IF;
+  -- Contenido: sin insultos, teléfonos ni documentos
+  IF text_validation_error(concat_ws(' | ', p_title, p_description)) IS NOT NULL THEN
+    RETURN json_build_object('success', false, 'error',
+      text_validation_error(concat_ws(' | ', p_title, p_description)));
+  END IF;
+
   UPDATE public.real_estate_reviews SET
     title = COALESCE(p_title, title),
     description = COALESCE(p_description, description),
@@ -1964,6 +2029,12 @@ OR p_name = '' THEN RETURN json_build_object(
     'El nombre es obligatorio'
 );
 
+END IF;
+
+-- Contenido: sin insultos, teléfonos ni documentos
+IF text_validation_error(concat_ws(' | ', p_name, p_description)) IS NOT NULL THEN
+  RETURN json_build_object('success', false, 'error',
+    text_validation_error(concat_ws(' | ', p_name, p_description)));
 END IF;
 
 -- Insertar la inmobiliaria
@@ -2736,7 +2807,11 @@ BEGIN
     p_real_estate_experience := NULL;
   END IF;
 
-  IF p_apartment_number IS NOT NULL AND btrim(p_apartment_number) = '' THEN
+  p_apartment_number := NULLIF(btrim(p_apartment_number), '');
+
+  -- Casas y habitaciones no llevan número de apartamento
+  -- (constraint reviews_apartment_number_only_in_buildings).
+  IF p_property_type IN ('house', 'room') THEN
     p_apartment_number := NULL;
   END IF;
 
@@ -2757,8 +2832,27 @@ BEGIN
     RETURN (false, NULL :: uuid, NULL :: text, 'El número de apartamento supera los 10 caracteres' :: text);
   END IF;
 
+  -- Es público: 7+ dígitos es un teléfono o una cédula, no un apartamento
+  IF char_length(regexp_replace(p_apartment_number, '\D', '', 'g')) >= 7 THEN
+    RETURN (false, NULL :: uuid, NULL :: text, 'El número de apartamento no puede ser un teléfono o documento' :: text);
+  END IF;
+
+  IF text_validation_error(p_apartment_number) IS NOT NULL THEN
+    RETURN (false, NULL :: uuid, NULL :: text, text_validation_error(p_apartment_number));
+  END IF;
+
+  IF contact_data_error(p_address_text) IS NOT NULL THEN
+    RETURN (false, NULL :: uuid, NULL :: text, contact_data_error(p_address_text));
+  END IF;
+
   IF char_length(p_real_estate_experience) > 200 THEN
     RETURN (false, NULL :: uuid, NULL :: text, 'La experiencia con la inmobiliaria supera los 200 caracteres' :: text);
+  END IF;
+
+  -- Contenido: sin insultos, teléfonos ni documentos
+  IF text_validation_error(concat_ws(' | ', p_title, p_description, p_real_estate_experience)) IS NOT NULL THEN
+    RETURN (false, NULL :: uuid, NULL :: text,
+      text_validation_error(concat_ws(' | ', p_title, p_description, p_real_estate_experience)));
   END IF;
 
   IF p_latitude < -90 OR p_latitude > 90 OR p_longitude < -180 OR p_longitude > 180 THEN
@@ -2988,13 +3082,13 @@ BEGIN
 
   -- 4b. Normalizar campos opcionales vacíos a NULL (consistencia con create_review).
   -- Va antes de validar enums: '' significa "no tocar", no un valor inválido.
+  -- Excepción: p_apartment_number '' BORRA el dato (NULL = no tocar), para que el
+  -- autor pueda retirarlo de su reseña.
   IF p_property_type IS NOT NULL AND btrim(p_property_type) = '' THEN
     p_property_type := NULL;
   END IF;
 
-  IF p_apartment_number IS NOT NULL AND btrim(p_apartment_number) = '' THEN
-    p_apartment_number := NULL;
-  END IF;
+  p_apartment_number := btrim(p_apartment_number);
 
   IF p_winter_comfort IS NOT NULL AND btrim(p_winter_comfort) = '' THEN
     p_winter_comfort := NULL;
@@ -3037,8 +3131,27 @@ BEGIN
     RETURN json_build_object('success', false, 'error', 'El número de apartamento supera los 10 caracteres');
   END IF;
 
+  -- Es público: 7+ dígitos es un teléfono o una cédula, no un apartamento
+  IF char_length(regexp_replace(p_apartment_number, '\D', '', 'g')) >= 7 THEN
+    RETURN json_build_object('success', false, 'error', 'El número de apartamento no puede ser un teléfono o documento');
+  END IF;
+
+  IF text_validation_error(p_apartment_number) IS NOT NULL THEN
+    RETURN json_build_object('success', false, 'error', text_validation_error(p_apartment_number));
+  END IF;
+
+  IF contact_data_error(p_address_text) IS NOT NULL THEN
+    RETURN json_build_object('success', false, 'error', contact_data_error(p_address_text));
+  END IF;
+
   IF char_length(p_real_estate_experience) > 200 THEN
     RETURN json_build_object('success', false, 'error', 'La experiencia con la inmobiliaria supera los 200 caracteres');
+  END IF;
+
+  -- Contenido: sin insultos, teléfonos ni documentos
+  IF text_validation_error(concat_ws(' | ', p_title, p_description, p_real_estate_experience)) IS NOT NULL THEN
+    RETURN json_build_object('success', false, 'error',
+      text_validation_error(concat_ws(' | ', p_title, p_description, p_real_estate_experience)));
   END IF;
 
   IF p_latitude < -90 OR p_latitude > 90 OR p_longitude < -180 OR p_longitude > 180 THEN
@@ -3083,10 +3196,15 @@ BEGIN
   SELECT
     COALESCE(p_property_type, rp.property_type),
     COALESCE(p_address_osm_id, rp.address_osm_id),
-    COALESCE(p_apartment_number, rp.apartment_number)
+    NULLIF(COALESCE(p_apartment_number, rp.apartment_number), '')
   INTO v_eff_property_type, v_eff_osm_id, v_eff_apartment
   FROM public.reviews_public rp
   WHERE rp.id = p_review_id;
+
+  -- Casas y habitaciones ignoran el apartamento en la regla de unicidad y no lo muestran.
+  IF v_eff_property_type IN ('house', 'room') THEN
+    v_eff_apartment := NULL;
+  END IF;
 
   PERFORM pg_advisory_xact_lock(hashtext('review_address:' || v_user_id::text || ':' || v_eff_osm_id));
 
@@ -3158,7 +3276,10 @@ BEGIN
     humidity = COALESCE(p_humidity, humidity),
     real_estate_id = COALESCE(p_real_estate_id, real_estate_id),
     real_estate_experience = COALESCE(p_real_estate_experience, real_estate_experience),
-    apartment_number = COALESCE(p_apartment_number, apartment_number),
+    apartment_number = CASE
+      WHEN COALESCE(p_property_type, property_type) IN ('house', 'room') THEN NULL
+      ELSE NULLIF(COALESCE(p_apartment_number, apartment_number), '')
+    END,
     updated_at = now()
   WHERE id = p_review_id AND user_id = v_user_id;
 
@@ -3191,6 +3312,8 @@ BEGIN
 
   -- Misma normalización que create_review/update_review (D3)
   p_osm_id := upper(btrim(p_osm_id));
+  p_property_type := NULLIF(btrim(p_property_type), '');
+  p_apartment_number := NULLIF(btrim(p_apartment_number), '');
 
   IF p_property_type IN ('house', 'room') THEN
     SELECT id INTO v_id FROM public.reviews_public
@@ -4820,6 +4943,8 @@ revoke execute on function public.get_real_estate_review_vote_counts(uuid) from 
 -- =============================================================================
 revoke execute on function public.check_rate_limit(text, integer, integer) from public, anon, authenticated;
 revoke execute on function public.log_security_event(text, text, text, jsonb) from public, anon, authenticated;
+revoke execute on function public.text_validation_error(text) from public, anon, authenticated;
+revoke execute on function public.contact_data_error(text) from public, anon, authenticated;
 
 -- Funciones admin (solo service_role)
 revoke execute on function public.moderate_reports(uuid, text, text, text) from public, anon, authenticated;
@@ -5246,17 +5371,60 @@ COMMENT ON INDEX public.idx_reviews_user_address_apt_unique IS
 -- =============================================================================
 -- Fix A3 (privacidad): purga de datos personales al eliminar la cuenta
 -- =============================================================================
+-- Casas y habitaciones no llevan apartamento: se limpian los valores previos y el
+-- CHECK garantiza la regla en la tabla, así las vistas no necesitan ocultarlo.
+update public.reviews
+set apartment_number = null
+where property_type in ('house', 'room') and apartment_number is not null;
+
+alter table public.reviews
+  drop constraint if exists reviews_apartment_number_only_in_buildings;
+alter table public.reviews
+  add constraint reviews_apartment_number_only_in_buildings
+  check (apartment_number is null or property_type is null or property_type = 'apartment');
+
+-- Backfill: los snapshots históricos de review_audit (anteriores a que
+-- log_review_changes excluyera apartment_number) pueden conservar el dato.
+update public.review_audit
+set
+  old_data = old_data - 'apartment_number',
+  new_data = new_data - 'apartment_number'
+where old_data ? 'apartment_number'
+  or new_data ? 'apartment_number';
+
 -- La política de privacidad promete eliminar los datos personales al borrar la
 -- cuenta. security_logs.user_id es ON DELETE SET NULL, lo que dejaba IP y
 -- user-agent huérfanos hasta 90 días. Este trigger los elimina en el momento.
 -- review_audit ya no guarda user_id en el JSON (ver log_review_changes) y
 -- changed_by/deleted_by se anulan por FK.
+-- Las reseñas se conservan anonimizadas: se quita el autor y el apartamento, que
+-- junto a la dirección lo identificaría. user_id se anula en el mismo UPDATE (sin
+-- esperar a la FK) porque dos reseñas del mismo edificio sin apartamento chocarían
+-- con idx_reviews_user_address_apt_unique y bloquearían el borrado de la cuenta.
 create or replace function public.purge_user_personal_data () returns trigger
 language plpgsql security definer
 set search_path = public, pg_temp
 as $function$
 begin
   delete from public.security_logs where user_id = old.id;
+
+  -- Limpiar también la auditoría histórica de sus reseñas (snapshots previos
+  -- a que log_review_changes excluyera apartment_number).
+  update public.review_audit
+  set
+    old_data = old_data - 'apartment_number',
+    new_data = new_data - 'apartment_number'
+  where review_id in (
+    select id from public.reviews where user_id = old.id
+  )
+    and (
+      old_data ? 'apartment_number'
+      or new_data ? 'apartment_number'
+    );
+
+  update public.reviews
+  set user_id = null, apartment_number = null
+  where user_id = old.id;
   return old;
 end;
 $function$;

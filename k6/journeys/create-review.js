@@ -137,7 +137,7 @@ export default function (data) {
 
   // ---- Step 3: POST the Server Action to create a review ----
   const reviewPayload = JSON.stringify({
-    title: 'Load Test Review ' + Date.now(),
+    title: 'Load Test Review ' + Date.now().toString(36),
     description:
       'This is an automated load test review for performance testing. It meets the minimum length requirement of 20 characters.',
     rating: 4,

@@ -26,7 +26,8 @@
 --   - delete_review_safe enmascara sus errores internos con
 --     'Error al eliminar reseña' (EXCEPTION WHEN OTHERS externo).
 --   - update_review usa COALESCE(param, actual): NULL significa "no tocar", así
---     que no se puede limpiar un campo opcional.
+--     que no se puede limpiar un campo opcional. Excepción: apartment_number, que
+--     se borra con ''.
 --   - Los contadores de rating/review_count de una inmobiliaria se recalculan
 --     por trigger, no en vivo.
 --   - create_review devuelve un tipo compuesto (create_review_result), por eso
@@ -38,7 +39,7 @@ BEGIN;
 
 CREATE EXTENSION IF NOT EXISTS pgtap;
 
-SELECT plan(110);
+SELECT plan(146);
 
 -- =============================================================================
 -- HELPERS
@@ -267,6 +268,42 @@ SELECT is(
       p_property_type => 'apartment', p_apartment_number => 'Z')).error),
   'Ya has publicado una reseña para este apartamento en esta dirección.',
   'create_review: una review house previa bloquea un apartment en la misma dirección');
+
+-- Las casas no manejan apartamento: no se guarda ni se expone en la API pública.
+SELECT pg_temp.as_owner();
+SELECT is(
+  (SELECT apartment_number::text FROM public.reviews
+   WHERE address_osm_id = 'R200001' LIMIT 1),
+  NULL::text, 'create_review: house no guarda apartment_number');
+
+SELECT throws_ok(
+  $sql$UPDATE public.reviews SET apartment_number = 'X' WHERE address_osm_id = 'R200001'$sql$,
+  '23514', NULL, 'reviews: la tabla rechaza apartment_number en casas');
+
+SELECT pg_temp.as_user('11111111-1111-1111-1111-111111111111');
+SELECT public.update_review(
+  p_review_id => (SELECT id FROM public.reviews_public WHERE address_osm_id = 'R200001' LIMIT 1),
+  p_apartment_number => 'X');
+SELECT pg_temp.as_owner();
+SELECT is(
+  (SELECT apartment_number::text FROM public.reviews
+   WHERE address_osm_id = 'R200001' LIMIT 1),
+  NULL::text, 'update_review: house limpia/ignora apartment_number');
+
+SELECT pg_temp.as_user('11111111-1111-1111-1111-111111111111');
+SELECT pg_temp.clear_rl();
+SELECT is(
+  (SELECT (public.create_review(
+      p_title => 'Habitación', p_description => 'x', p_rating => 4,
+      p_address_text => 'Calle Cuarto 1', p_address_osm_id => 'R200002',
+      p_latitude => -34.9, p_longitude => -56.16,
+      p_property_type => 'room', p_apartment_number => '4B')).success),
+  true, 'create_review: crea habitación');
+SELECT pg_temp.as_owner();
+SELECT is(
+  (SELECT apartment_number::text FROM public.reviews
+   WHERE address_osm_id = 'R200002' LIMIT 1),
+  NULL::text, 'create_review: room no guarda apartment_number');
 
 -- =============================================================================
 -- 4. UPDATE_REVIEW — permisos, validación y COALESCE
@@ -1029,6 +1066,245 @@ SELECT throws_ok(
       p_address_text => 'a', p_address_osm_id => 'N1',
       p_latitude => 0, p_longitude => 0)$fn$,
   '42501', NULL, 'create_review: bloqueado para anon');
+
+-- =============================================================================
+-- 17. APARTAMENTO — opcional: si se escribe se publica, y el autor puede borrarlo
+-- =============================================================================
+SELECT pg_temp.as_user('11111111-1111-1111-1111-111111111111');
+SELECT pg_temp.clear_rl();
+-- Dos reseñas en el mismo edificio: al anonimizarlas quedan ambas sin apartamento
+-- y no deben chocar con el índice único.
+DO $do$
+DECLARE v_apt text;
+BEGIN
+  FOREACH v_apt IN ARRAY ARRAY['P1', 'P2'] LOOP
+    PERFORM public.create_review(
+      p_title => 'Privacidad ' || v_apt, p_description => 'fixture', p_rating => 4,
+      p_address_text => 'Calle Privada', p_address_osm_id => 'R700001',
+      p_latitude => -34.9, p_longitude => -56.16,
+      p_property_type => 'apartment', p_apartment_number => v_apt);
+  END LOOP;
+END;
+$do$;
+
+SELECT pg_temp.as_anon();
+SELECT is(
+  (SELECT string_agg(apartment_number, ',' ORDER BY apartment_number)
+   FROM public.reviews_with_votes_public WHERE address_osm_id = 'R700001'),
+  'P1,P2', 'apartamento: si el autor lo escribe, es público');
+
+SELECT pg_temp.as_user('11111111-1111-1111-1111-111111111111');
+SELECT public.update_review(
+  p_review_id => (SELECT id FROM public.reviews_public WHERE title = 'Privacidad P1'),
+  p_description => 'editada');
+SELECT is(
+  (SELECT apartment_number::text FROM public.reviews_public WHERE title = 'Privacidad P1'),
+  'P1', 'update_review: p_apartment_number NULL conserva el apartamento');
+
+SELECT public.update_review(
+  p_review_id => (SELECT id FROM public.reviews_public WHERE title = 'Privacidad P1'),
+  p_apartment_number => ' ');
+SELECT pg_temp.as_anon();
+SELECT is(
+  (SELECT apartment_number::text FROM public.reviews_public WHERE title = 'Privacidad P1'),
+  NULL::text, 'update_review: p_apartment_number vacío borra el apartamento y deja de ser público');
+
+SELECT is(
+  pg_temp.q($$SELECT count(*) FROM public.review_audit
+              WHERE old_data ? 'apartment_number' OR new_data ? 'apartment_number'$$),
+  '0', 'review_audit: nunca guarda el apartamento');
+
+-- Normalización del apartamento y chequeo de duplicados con sus parámetros.
+SELECT pg_temp.as_user('11111111-1111-1111-1111-111111111111');
+SELECT pg_temp.clear_rl();
+SELECT is(
+  (SELECT (public.create_review(
+      p_title => 'Apartamento P3', p_description => 'fixture', p_rating => 4,
+      p_address_text => 'Calle Privada 2', p_address_osm_id => 'R700002',
+      p_latitude => -34.9, p_longitude => -56.16,
+      p_property_type => 'apartment', p_apartment_number => ' P3 ')).success),
+  true, 'create_review: acepta apartamento con espacios y lo recorta');
+SELECT is(
+  (SELECT apartment_number::text FROM public.reviews_public WHERE title = 'Apartamento P3'),
+  'P3', 'create_review: guarda el apartamento sin espacios');
+
+SELECT pg_temp.clear_rl();
+SELECT is(
+  (SELECT (public.create_review(
+      p_title => 'Apartamento P3 duplicado', p_description => 'fixture', p_rating => 4,
+      p_address_text => 'Calle Privada 2', p_address_osm_id => 'R700002',
+      p_latitude => -34.9, p_longitude => -56.16,
+      p_property_type => 'apartment', p_apartment_number => 'P3')).error),
+  'Ya has publicado una reseña para este apartamento en esta dirección.',
+  'create_review: bloquea duplicado tras recortar espacios');
+
+SELECT is(
+  public.check_user_review_for_address('R700001', 'apartment', ' P2 ')::text,
+  (SELECT id::text FROM public.reviews_public WHERE title = 'Privacidad P2'),
+  'check_user_review_for_address: trimea el apartamento');
+SELECT is(
+  public.check_user_review_for_address('R700001', 'apartment', ' ')::text,
+  (SELECT id::text FROM public.reviews_public WHERE title = 'Privacidad P1'),
+  'check_user_review_for_address: vacío equivale a general');
+
+-- El apartamento es público: no admite teléfonos ni documentos.
+SELECT pg_temp.clear_rl();
+SELECT is(
+  (SELECT (public.create_review(
+      p_title => 'Con teléfono', p_description => 'fixture', p_rating => 4,
+      p_address_text => 'Calle Privada 3', p_address_osm_id => 'R700003',
+      p_latitude => -34.9, p_longitude => -56.16,
+      p_property_type => 'apartment', p_apartment_number => '099 123456')).error),
+  'El número de apartamento no puede ser un teléfono o documento',
+  'create_review: rechaza un teléfono como apartamento');
+SELECT is(
+  public.update_review(
+    p_review_id => (SELECT id FROM public.reviews_public WHERE title = 'Apartamento P3'),
+    p_apartment_number => '2400 1234') ->> 'error',
+  'El número de apartamento no puede ser un teléfono o documento',
+  'update_review: rechaza un teléfono como apartamento');
+
+-- Borrado de cuenta (lo ejecuta el service role, sin usuario en el JWT)
+SELECT set_config('request.jwt.claims', '{"role":"service_role"}', true);
+SELECT pg_temp.as_owner();
+UPDATE public.reviews SET apartment_number = 'P1' WHERE title = 'Privacidad P1';
+-- Simular un snapshot histórico anterior al fix (antes copiaba apartment_number).
+INSERT INTO public.review_audit (review_id, old_data, new_data, changed_by, change_type)
+SELECT id,
+       jsonb_build_object('apartment_number', 'P1'),
+       jsonb_build_object('apartment_number', 'P1'),
+       '11111111-1111-1111-1111-111111111111',
+       'update'
+FROM public.reviews WHERE title = 'Privacidad P1';
+SELECT lives_ok(
+  $sql$DELETE FROM auth.users WHERE id = '11111111-1111-1111-1111-111111111111'$sql$,
+  'borrar cuenta: funciona con dos reseñas en el mismo edificio');
+
+SELECT results_eq(
+  $sql$SELECT count(*)::int, count(user_id)::int, count(apartment_number)::int
+       FROM public.reviews WHERE address_osm_id = 'R700001'$sql$,
+  'VALUES (2, 0, 0)', 'borrar cuenta: conserva las reseñas sin autor ni apartamento');
+
+SELECT is(
+  (SELECT count(*)::int FROM public.review_audit
+   WHERE old_data ? 'apartment_number' OR new_data ? 'apartment_number'),
+  0,
+  'borrar cuenta: limpia apartment_number de la auditoría histórica');
+
+-- =============================================================================
+-- 18. FILTRO DE CONTENIDO — las RPC lo aplican aunque no se use la app
+-- =============================================================================
+SELECT pg_temp.as_owner();
+SELECT is(
+  (SELECT count(*)::int FROM unnest(ARRAY[
+     '091234567', '99123456', '24001234', '+598 91234567', '(091) 234-5678',
+     '091-234-567', '1.234.567-8', '1234567', 'AA123456', 'Son unos BOLUDOS',
+     '099 12 34 56', '09.123.45.67', '+598 99 12 34 56', 'nombre@correo.com', 'putas'
+   ]) t WHERE public.text_validation_error('Texto ' || t || ' fin') IS NOT NULL),
+  15, 'text_validation_error: detecta teléfonos, documentos, correos e insultos');
+
+SELECT is(
+  (SELECT count(*)::int FROM unnest(ARRAY[
+     'Alquiler de $ 25.000 en 2024', 'Av. 18 de Julio 1234 apto 302', 'Mala reputación',
+     'Disputa por 45000 pesos', 'Fui del 2021 al 2023', 'Entre 2021-2022', 'Entre $ 25.000 - 30.000',
+     'Apto 09, piso 9', '', NULL
+   ]) t WHERE public.text_validation_error(t) IS NOT NULL),
+  0, 'text_validation_error: no marca precios, años, direcciones ni palabras que contienen otras');
+
+SELECT is(
+  has_function_privilege('authenticated', 'public.text_validation_error(text)', 'EXECUTE'),
+  false, 'text_validation_error: interna, sin EXECUTE para clientes');
+SELECT is(
+  has_function_privilege('authenticated', 'public.contact_data_error(text)', 'EXECUTE'),
+  false, 'contact_data_error: interna, sin EXECUTE para clientes');
+
+SELECT pg_temp.as_user('22222222-2222-2222-2222-222222222222');
+SELECT pg_temp.clear_rl();
+SELECT is(
+  (public.create_review(
+      p_title => 'Buena zona', p_description => 'Llamame al 091234567', p_rating => 4,
+      p_address_text => 'Calle Filtro', p_address_osm_id => 'R800001',
+      p_latitude => -34.9, p_longitude => -56.16)).error,
+  'El texto contiene números telefónicos', 'create_review: rechaza teléfonos');
+
+SELECT is(
+  (public.create_review(
+      p_title => 'Buena zona', p_description => 'Muy linda', p_rating => 4,
+      p_address_text => 'Calle Filtro', p_address_osm_id => 'R800001',
+      p_latitude => -34.9, p_longitude => -56.16,
+      p_real_estate_experience => 'El dueño es 1.234.567-8')).error,
+  'El texto contiene números de documento',
+  'create_review: filtra también la experiencia con la inmobiliaria');
+
+SELECT public.create_review(
+  p_title => 'Filtro ok', p_description => 'Muy linda', p_rating => 4,
+  p_address_text => 'Calle Filtro', p_address_osm_id => 'R800001',
+  p_latitude => -34.9, p_longitude => -56.16);
+SELECT is(
+  public.update_review(
+    p_review_id => (SELECT id FROM public.reviews_public WHERE title = 'Filtro ok'),
+    p_title => 'Una mierda')->>'error',
+  'El texto contiene lenguaje inapropiado', 'update_review: rechaza insultos');
+
+-- Apartamento y dirección también son públicos.
+SELECT is(
+  (public.create_review(
+      p_title => 'Filtro apto', p_description => 'Muy linda', p_rating => 4,
+      p_address_text => 'Calle Filtro 2', p_address_osm_id => 'R800002',
+      p_latitude => -34.9, p_longitude => -56.16,
+      p_property_type => 'apartment', p_apartment_number => 'puta')).error,
+  'El texto contiene lenguaje inapropiado', 'create_review: rechaza insultos en el apartamento');
+SELECT is(
+  (public.create_review(
+      p_title => 'Filtro dirección', p_description => 'Muy linda', p_rating => 4,
+      p_address_text => 'Llamar al 091234567', p_address_osm_id => 'R800002',
+      p_latitude => -34.9, p_longitude => -56.16)).error,
+  'El texto contiene números telefónicos', 'create_review: rechaza teléfonos en la dirección');
+SELECT is(
+  public.update_review(
+    p_review_id => (SELECT id FROM public.reviews_public WHERE title = 'Filtro ok'),
+    p_property_type => 'apartment', p_apartment_number => 'puta')->>'error',
+  'El texto contiene lenguaje inapropiado', 'update_review: rechaza insultos en el apartamento');
+SELECT is(
+  public.update_review(
+    p_review_id => (SELECT id FROM public.reviews_public WHERE title = 'Filtro ok'),
+    p_address_text => 'nombre@correo.com')->>'error',
+  'El texto contiene correos electrónicos', 'update_review: rechaza correos en la dirección');
+SELECT is(
+  public.update_review(
+    p_review_id => (SELECT id FROM public.reviews_public WHERE title = 'Filtro ok'),
+    p_address_text => '1234, Concha, Centro, Montevideo, 11200, Uruguay')->>'success',
+  'true', 'update_review: acepta calles reales que coinciden con la lista de insultos');
+SELECT pg_temp.clear_rl();
+SELECT is(
+  (public.create_review(
+      p_title => 'Filtro apto ok', p_description => 'Muy linda', p_rating => 4,
+      p_address_text => 'Calle Filtro 2', p_address_osm_id => 'R800002',
+      p_latitude => -34.9, p_longitude => -56.16,
+      p_property_type => 'apartment', p_apartment_number => 'T2-1204')).success,
+  true, 'create_review: acepta un apartamento normal');
+
+SELECT is(
+  public.create_real_estate(p_name => 'Inmobiliaria 24001234')->>'error',
+  'El texto contiene números telefónicos', 'create_real_estate: rechaza teléfonos en el nombre');
+
+SELECT public.create_real_estate(p_name => 'Inmobiliaria Filtro');
+SELECT is(
+  public.create_real_estate_review(
+    p_real_estate_id => (SELECT id FROM public.real_estates_public WHERE name = 'Inmobiliaria Filtro'),
+    p_title => 'Atención', p_description => 'Llamar al 099123456', p_rating => 2)->>'error',
+  'El texto contiene números telefónicos', 'create_real_estate_review: rechaza teléfonos');
+
+SELECT is(
+  public.create_real_estate_review(
+    p_real_estate_id => (SELECT id FROM public.real_estates_public WHERE name = 'Inmobiliaria Filtro'),
+    p_title => 'Atención filtro', p_description => 'Correcta', p_rating => 4)->>'success',
+  'true', 'create_real_estate_review: acepta texto válido');
+SELECT is(
+  public.update_real_estate_review(
+    p_review_id => (SELECT id FROM public.real_estate_reviews_public WHERE title = 'Atención filtro'),
+    p_description => 'Son unos boludo')->>'error',
+  'El texto contiene lenguaje inapropiado', 'update_real_estate_review: rechaza insultos');
 
 -- =============================================================================
 -- FIN
