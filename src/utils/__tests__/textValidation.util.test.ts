@@ -151,6 +151,15 @@ describe('TextValidator', () => {
 });
 
 describe('validateText helper', () => {
+  it.each(['Llamar al 099123456', 'Cédula 1.234.567-8'])(
+    'da el mismo resultado al validar varias veces "%s"',
+    (text) => {
+      const results = Array.from({ length: 6 }, () => validateText(text).isValid);
+
+      expect(results).toEqual(Array(6).fill(false));
+    }
+  );
+
   it('delegates to textValidator.validate', () => {
     const result = validateText('test');
 
