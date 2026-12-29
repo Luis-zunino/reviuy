@@ -1,4 +1,5 @@
 import { apartmentNumberRefinement } from './_shared/apartment-number.refinement';
+import { contactDataRefinement } from './_shared/contact-data.refinement';
 import { textValidationRefinement } from './_shared/text-validation.refinement';
 import { MAX_IMAGES_PER_REVIEW } from '@/constants/review-images.constants';
 import * as z from 'zod';
@@ -55,7 +56,10 @@ export const formReviewSchema = z.object({
   property_type: z
     .string({ message: 'Este campo es necesario' })
     .min(1, 'Debes indicar el tipo de propiedad'),
-  address_text: z.string({ message: 'Este campo es necesario' }).min(1, 'El campo es requerido'),
+  address_text: z
+    .string({ message: 'Este campo es necesario' })
+    .min(1, 'El campo es requerido')
+    .superRefine(contactDataRefinement),
   osm_id: z.string().min(1, 'El campo es requerido'),
   osm_type: z.string().optional(),
   latitude: z.string().min(1),
@@ -101,7 +105,7 @@ export const backendReviewSchema = z.object({
   description: z.string().min(20).max(800).superRefine(textValidationRefinement),
   rating: z.number().min(1).max(5),
   property_type: z.string().optional().nullable(),
-  address_text: z.string().min(1),
+  address_text: z.string().min(1).superRefine(contactDataRefinement),
   // Mismo formato que el CHECK de reviews.address_osm_id (N/W/R + id numérico)
   address_osm_id: z
     .string()

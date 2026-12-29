@@ -39,7 +39,7 @@ BEGIN;
 
 CREATE EXTENSION IF NOT EXISTS pgtap;
 
-SELECT plan(139);
+SELECT plan(146);
 
 -- =============================================================================
 -- HELPERS
@@ -1198,20 +1198,25 @@ SELECT pg_temp.as_owner();
 SELECT is(
   (SELECT count(*)::int FROM unnest(ARRAY[
      '091234567', '99123456', '24001234', '+598 91234567', '(091) 234-5678',
-     '091-234-567', '1.234.567-8', '1234567', 'AA123456', 'Son unos BOLUDOS, puta madre'
+     '091-234-567', '1.234.567-8', '1234567', 'AA123456', 'Son unos BOLUDOS',
+     '099 12 34 56', '09.123.45.67', '+598 99 12 34 56', 'nombre@correo.com', 'putas'
    ]) t WHERE public.text_validation_error('Texto ' || t || ' fin') IS NOT NULL),
-  10, 'text_validation_error: detecta teléfonos, documentos e insultos');
+  15, 'text_validation_error: detecta teléfonos, documentos, correos e insultos');
 
 SELECT is(
   (SELECT count(*)::int FROM unnest(ARRAY[
      'Alquiler de $ 25.000 en 2024', 'Av. 18 de Julio 1234 apto 302', 'Mala reputación',
-     'Disputa por 45000 pesos', 'Fui del 2021 al 2023', '', NULL
+     'Disputa por 45000 pesos', 'Fui del 2021 al 2023', 'Entre 2021-2022', 'Entre $ 25.000 - 30.000',
+     'Apto 09, piso 9', '', NULL
    ]) t WHERE public.text_validation_error(t) IS NOT NULL),
   0, 'text_validation_error: no marca precios, años, direcciones ni palabras que contienen otras');
 
 SELECT is(
   has_function_privilege('authenticated', 'public.text_validation_error(text)', 'EXECUTE'),
   false, 'text_validation_error: interna, sin EXECUTE para clientes');
+SELECT is(
+  has_function_privilege('authenticated', 'public.contact_data_error(text)', 'EXECUTE'),
+  false, 'contact_data_error: interna, sin EXECUTE para clientes');
 
 SELECT pg_temp.as_user('22222222-2222-2222-2222-222222222222');
 SELECT pg_temp.clear_rl();
@@ -1240,6 +1245,44 @@ SELECT is(
     p_review_id => (SELECT id FROM public.reviews_public WHERE title = 'Filtro ok'),
     p_title => 'Una mierda')->>'error',
   'El texto contiene lenguaje inapropiado', 'update_review: rechaza insultos');
+
+-- Apartamento y dirección también son públicos.
+SELECT is(
+  (public.create_review(
+      p_title => 'Filtro apto', p_description => 'Muy linda', p_rating => 4,
+      p_address_text => 'Calle Filtro 2', p_address_osm_id => 'R800002',
+      p_latitude => -34.9, p_longitude => -56.16,
+      p_property_type => 'apartment', p_apartment_number => 'puta')).error,
+  'El texto contiene lenguaje inapropiado', 'create_review: rechaza insultos en el apartamento');
+SELECT is(
+  (public.create_review(
+      p_title => 'Filtro dirección', p_description => 'Muy linda', p_rating => 4,
+      p_address_text => 'Llamar al 091234567', p_address_osm_id => 'R800002',
+      p_latitude => -34.9, p_longitude => -56.16)).error,
+  'El texto contiene números telefónicos', 'create_review: rechaza teléfonos en la dirección');
+SELECT is(
+  public.update_review(
+    p_review_id => (SELECT id FROM public.reviews_public WHERE title = 'Filtro ok'),
+    p_property_type => 'apartment', p_apartment_number => 'puta')->>'error',
+  'El texto contiene lenguaje inapropiado', 'update_review: rechaza insultos en el apartamento');
+SELECT is(
+  public.update_review(
+    p_review_id => (SELECT id FROM public.reviews_public WHERE title = 'Filtro ok'),
+    p_address_text => 'nombre@correo.com')->>'error',
+  'El texto contiene correos electrónicos', 'update_review: rechaza correos en la dirección');
+SELECT is(
+  public.update_review(
+    p_review_id => (SELECT id FROM public.reviews_public WHERE title = 'Filtro ok'),
+    p_address_text => '1234, Concha, Centro, Montevideo, 11200, Uruguay')->>'success',
+  'true', 'update_review: acepta calles reales que coinciden con la lista de insultos');
+SELECT pg_temp.clear_rl();
+SELECT is(
+  (public.create_review(
+      p_title => 'Filtro apto ok', p_description => 'Muy linda', p_rating => 4,
+      p_address_text => 'Calle Filtro 2', p_address_osm_id => 'R800002',
+      p_latitude => -34.9, p_longitude => -56.16,
+      p_property_type => 'apartment', p_apartment_number => 'T2-1204')).success,
+  true, 'create_review: acepta un apartamento normal');
 
 SELECT is(
   public.create_real_estate(p_name => 'Inmobiliaria 24001234')->>'error',

@@ -50,7 +50,7 @@ Validaciones automáticas sobre los textos libres: se bloquean datos personales,
 | Una sola reseña por usuario y propiedad | Casas y habitaciones: una por dirección. Edificios: una por dirección + apartamento (sin número cuenta como una "general"). Una reseña de casa o habitación bloquea cualquier otra en esa dirección. La UI lo advierte y la base de datos lo impide |
 | Límite anti-spam | Máximo 5 publicaciones por usuario cada 10 segundos |
 | Apartamento opcional | Solo para apartamentos: casas y habitaciones no lo llevan. Si el autor escribe el número, se muestra en la reseña (el formulario lo avisa); si no, no aparece. No admite teléfonos ni documentos (7 dígitos o más). Puede borrarlo al editar. Al eliminar la cuenta se quita de sus reseñas |
-| Contenido sin datos personales | Bloqueo automático de insultos, teléfonos y documentos en el formulario, el servidor y la base de datos |
+| Contenido sin datos personales | Bloqueo automático de insultos, teléfonos, documentos y correos en el formulario, el servidor y la base de datos. En la dirección no se filtran insultos, porque hay calles reales que coinciden |
 | Imágenes | El backend soporta subida (JPG/PNG/WebP hasta 15 MB, reprocesadas), pero hoy **no hay campo visible** para hacerlo |
 
 ## Editar reseña propia

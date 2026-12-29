@@ -662,21 +662,23 @@ comment on FUNCTION public.log_security_event is
 -- =============================================================================
 -- 6a-bis. text_validation_error
 -- =============================================================================
--- Devuelve el motivo por el que un texto público no se admite, o NULL si es válido.
+-- Devuelven el motivo por el que un texto público no se admite, o NULL si es válido.
 -- La API de Supabase permite llamar a las RPC sin pasar por la app, así que el
 -- filtro debe estar también aquí. Mantener alineado con
 -- src/utils/textValidation.util.ts (la app suma además la lista en inglés de
 -- bad-words). Varios campos: unirlos con ' | ' para que no se combinen dígitos.
-create or replace function public.text_validation_error (p_text text) returns text
+
+-- Solo datos de contacto. Se usa sola en las direcciones: hay calles reales que
+-- coinciden con la lista de insultos (p. ej. "Concha").
+create or replace function public.contact_data_error (p_text text) returns text
 language sql immutable security invoker
 set search_path = public, pg_temp
 as $function$
   select case
-    when p_text ~* '\y(puta|puto|mierda|carajo|boludo|pelotudo|concha|verga|choto|pija|sorete|boba|bobo|pelotuda)\y'
-      then 'El texto contiene lenguaje inapropiado'
     when p_text ~ '\y0?9\d{7,8}\y'                      -- celular: 091234567
       or p_text ~ '\y0?[2-4]\d{6,7}\y'                  -- fijo: 24001234
-      or p_text ~ '\+?598\s?0?9\d{7,8}\y'               -- +598 91234567
+      or p_text ~ '\y0[\s.-]?9([\s.-]?\d){7}\y'         -- celular: 099 12 34 56, 09.123.45.67
+      or p_text ~ '\+?598([\s.-]?\d){8,9}\y'            -- +598 91234567, +598 99 12 34 56
       or p_text ~ '\(\d{2,4}\)\s?\d{3,4}[-\s]?\d{4}'    -- (091) 234-5678
       or p_text ~ '\d{3}[-\s]?\d{3}[-\s]?\d{3,4}'       -- 091-234-567
       then 'El texto contiene números telefónicos'
@@ -684,11 +686,27 @@ as $function$
       or p_text ~ '\y\d{7,8}\y'                         -- cédula sin formato
       or p_text ~ '\y[A-Z]{2}\d{6,7}\y'                 -- pasaporte: AA123456
       then 'El texto contiene números de documento'
+    when p_text ~ '[\w+-]@[\w-]+\.\w'                   -- nombre@correo.com
+      then 'El texto contiene correos electrónicos'
+  end;
+$function$;
+
+comment on function public.contact_data_error is
+  'Motivo por el que un texto público contiene datos de contacto (teléfonos, documentos, correos) o NULL. Interna: la usan las RPC de escritura.';
+
+create or replace function public.text_validation_error (p_text text) returns text
+language sql immutable security invoker
+set search_path = public, pg_temp
+as $function$
+  select case
+    when p_text ~* '\y(puta|puto|mierda|carajo|boludo|boluda|pelotudo|concha|verga|choto|pija|sorete|boba|bobo|pelotuda)s?\y'
+      then 'El texto contiene lenguaje inapropiado'
+    else public.contact_data_error(p_text)
   end;
 $function$;
 
 comment on function public.text_validation_error is
-  'Motivo por el que un texto público no se admite (insultos, teléfonos, documentos) o NULL. Interna: la usan las RPC de escritura.';
+  'Motivo por el que un texto público no se admite (insultos, teléfonos, documentos, correos) o NULL. Interna: la usan las RPC de escritura.';
 
 -- =============================================================================
 -- 6b. check_rate_limit (versión final from 015, con e2e bypass)
@@ -2819,6 +2837,14 @@ BEGIN
     RETURN (false, NULL :: uuid, NULL :: text, 'El número de apartamento no puede ser un teléfono o documento' :: text);
   END IF;
 
+  IF text_validation_error(p_apartment_number) IS NOT NULL THEN
+    RETURN (false, NULL :: uuid, NULL :: text, text_validation_error(p_apartment_number));
+  END IF;
+
+  IF contact_data_error(p_address_text) IS NOT NULL THEN
+    RETURN (false, NULL :: uuid, NULL :: text, contact_data_error(p_address_text));
+  END IF;
+
   IF char_length(p_real_estate_experience) > 200 THEN
     RETURN (false, NULL :: uuid, NULL :: text, 'La experiencia con la inmobiliaria supera los 200 caracteres' :: text);
   END IF;
@@ -3108,6 +3134,14 @@ BEGIN
   -- Es público: 7+ dígitos es un teléfono o una cédula, no un apartamento
   IF char_length(regexp_replace(p_apartment_number, '\D', '', 'g')) >= 7 THEN
     RETURN json_build_object('success', false, 'error', 'El número de apartamento no puede ser un teléfono o documento');
+  END IF;
+
+  IF text_validation_error(p_apartment_number) IS NOT NULL THEN
+    RETURN json_build_object('success', false, 'error', text_validation_error(p_apartment_number));
+  END IF;
+
+  IF contact_data_error(p_address_text) IS NOT NULL THEN
+    RETURN json_build_object('success', false, 'error', contact_data_error(p_address_text));
   END IF;
 
   IF char_length(p_real_estate_experience) > 200 THEN
@@ -4910,6 +4944,7 @@ revoke execute on function public.get_real_estate_review_vote_counts(uuid) from 
 revoke execute on function public.check_rate_limit(text, integer, integer) from public, anon, authenticated;
 revoke execute on function public.log_security_event(text, text, text, jsonb) from public, anon, authenticated;
 revoke execute on function public.text_validation_error(text) from public, anon, authenticated;
+revoke execute on function public.contact_data_error(text) from public, anon, authenticated;
 
 -- Funciones admin (solo service_role)
 revoke execute on function public.moderate_reports(uuid, text, text, text) from public, anon, authenticated;

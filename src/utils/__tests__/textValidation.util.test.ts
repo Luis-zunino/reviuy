@@ -96,7 +96,41 @@ describe('TextValidator', () => {
     const { SPANISH_BLOCKED_WORDS } = await import('../textValidation.util');
     const sql = readFileSync('supabase/migrations/001_squash_init_schema.sql', 'utf8');
 
-    expect(sql).toContain(`'\\y(${SPANISH_BLOCKED_WORDS.join('|')})\\y'`);
+    expect(sql).toContain(`'\\y(${SPANISH_BLOCKED_WORDS.join('|')})s?\\y'`);
+  });
+
+  it('blocks the plural of each word', async () => {
+    const { SPANISH_BLOCKED_WORDS } = await import('../textValidation.util');
+
+    expect(mockAddWords.mock.calls[0]).toEqual(
+      expect.arrayContaining(SPANISH_BLOCKED_WORDS.map((word) => `${word}s`))
+    );
+  });
+
+  it('keeps the SQL contact patterns in sync', () => {
+    const sql = readFileSync('supabase/migrations/001_squash_init_schema.sql', 'utf8');
+
+    for (const pattern of ['\\y0[\\s.-]?9([\\s.-]?\\d){7}\\y', '[\\w+-]@[\\w-]+\\.\\w']) {
+      expect(sql).toContain(`p_text ~ '${pattern}'`);
+    }
+  });
+
+  it.each(['099 12 34 56', '09.123.45.67', '+598 99 12 34 56', 'nombre@correo.com'])(
+    'detects contact data: %s',
+    (text) => {
+      expect(textValidator.hasContactData(`Texto ${text} fin`)).toBe(true);
+      expect(textValidator.validate(text).isValid).toBe(false);
+    }
+  );
+
+  it.each([
+    'Alquiler de $ 25.000 en 2024',
+    'Entre 2021-2022',
+    'Entre $ 25.000 - 30.000',
+    'Apto 09, piso 9',
+    '1234, Concha, Centro, Montevideo, 11200, Uruguay',
+  ])('does not flag as contact data: %s', (text) => {
+    expect(textValidator.hasContactData(text)).toBe(false);
   });
 
   describe('hasPhoneNumber', () => {

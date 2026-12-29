@@ -5,6 +5,7 @@ export enum TextValidationIssue {
   PROFANITY = 'PROFANITY',
   PHONE_NUMBER = 'PHONE_NUMBER',
   DOCUMENT_NUMBER = 'DOCUMENT_NUMBER',
+  EMAIL = 'EMAIL',
 }
 
 /**

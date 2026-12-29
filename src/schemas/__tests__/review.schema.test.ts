@@ -94,6 +94,21 @@ describe('formReviewSchema', () => {
     }
   );
 
+  it('rechaza insultos en el apartamento', () => {
+    expect(formReviewSchema.safeParse({ ...validReview, apartment_number: 'puta' }).success).toBe(
+      false
+    );
+  });
+
+  it('rechaza datos de contacto en la dirección, pero no calles que coinciden con insultos', () => {
+    const parse = (address_text: string) =>
+      formReviewSchema.safeParse({ ...validReview, address_text }).success;
+
+    expect(parse('Llamar al 099 12 34 56')).toBe(false);
+    expect(parse('nombre@correo.com')).toBe(false);
+    expect(parse('1234, Concha, Montevideo, 11200, Uruguay')).toBe(true);
+  });
+
   it.each(['', '3A', 'Apto 1204', 'T2-1204'])('acepta el apartamento "%s"', (apartment_number) => {
     expect(formReviewSchema.safeParse({ ...validReview, apartment_number }).success).toBe(true);
   });
@@ -156,7 +171,7 @@ describe('backendReviewSchema', () => {
     expect(result.success).toBe(false);
   });
 
-  it.each(['title', 'description', 'real_estate_experience'])(
+  it.each(['title', 'description', 'real_estate_experience', 'address_text'])(
     'rejects phone numbers in %s on every call',
     (field) => {
       const review = { ...validBackendReview, [field]: 'Consultas al 091234567 por la tarde' };

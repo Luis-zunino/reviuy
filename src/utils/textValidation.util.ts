@@ -2,13 +2,17 @@ import { Filter } from 'bad-words';
 import { TextValidationIssue } from './types';
 import type { TextValidationResult } from './types';
 
-/** Repetida en la función SQL text_validation_error: si cambia, actualizar ambas. */
+/**
+ * En singular: el plural con "s" también se bloquea. Repetida en la función SQL
+ * text_validation_error: si cambia, actualizar ambas.
+ */
 export const SPANISH_BLOCKED_WORDS = [
   'puta',
   'puto',
   'mierda',
   'carajo',
   'boludo',
+  'boluda',
   'pelotudo',
   'concha',
   'verga',
@@ -21,7 +25,8 @@ export const SPANISH_BLOCKED_WORDS = [
 ];
 
 /**
- * Valida si el texto contiene malas palabras, números telefónicos o documentos
+ * Valida si el texto contiene malas palabras, teléfonos, documentos o correos.
+ * Los patrones están repetidos en la función SQL contact_data_error.
  */
 export class TextValidator {
   private readonly filter: Filter;
@@ -32,7 +37,8 @@ export class TextValidator {
   private readonly phonePatterns = [
     /\b0?9\d{7,8}\b/, // Celulares uruguayos: 091234567, 99123456
     /\b0?[2-4]\d{6,7}\b/, // Teléfonos fijos uruguayos: 24001234, 29001234
-    /\+?598\s?0?9\d{7,8}\b/, // Formato internacional Uruguay: +598 91234567
+    /\b0[\s.-]?9(?:[\s.-]?\d){7}\b/, // Celulares con separadores: 099 12 34 56, 09.123.45.67
+    /\+?598(?:[\s.-]?\d){8,9}\b/, // Formato internacional Uruguay: +598 91234567, +598 99 12 34 56
     /\(\d{2,4}\)\s?\d{3,4}[-\s]?\d{4}/, // Formato con paréntesis: (091) 234-5678
     /\d{3}[-\s]?\d{3}[-\s]?\d{3,4}/, // Formato con guiones: 091-234-567
   ];
@@ -44,11 +50,13 @@ export class TextValidator {
     /\b[A-Z]{2}\d{6,7}\b/, // Pasaporte: AA123456
   ];
 
+  private readonly emailPattern = /[\w+-]@[\w-]+\.\w/;
+
   constructor() {
     this.filter = new Filter();
 
     // Agregar palabras personalizadas en español si es necesario
-    this.filter.addWords(...SPANISH_BLOCKED_WORDS);
+    this.filter.addWords(...SPANISH_BLOCKED_WORDS.flatMap((word) => [word, `${word}s`]));
   }
 
   /**
@@ -74,6 +82,12 @@ export class TextValidator {
     if (this.hasDocumentNumber(text)) {
       issues.push(TextValidationIssue.DOCUMENT_NUMBER);
       messages.push('El texto contiene números de documento');
+    }
+
+    // Verificar correos electrónicos
+    if (this.hasEmail(text)) {
+      issues.push(TextValidationIssue.EMAIL);
+      messages.push('El texto contiene correos electrónicos');
     }
 
     return {
@@ -102,6 +116,20 @@ export class TextValidator {
    */
   hasDocumentNumber(text: string): boolean {
     return this.documentPatterns.some((pattern) => pattern.test(text));
+  }
+
+  /**
+   * Verifica si contiene correos electrónicos
+   */
+  hasEmail(text: string): boolean {
+    return this.emailPattern.test(text);
+  }
+
+  /**
+   * Verifica si contiene teléfonos, documentos o correos
+   */
+  hasContactData(text: string): boolean {
+    return this.hasPhoneNumber(text) || this.hasDocumentNumber(text) || this.hasEmail(text);
   }
 
   /**
