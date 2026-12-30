@@ -2,7 +2,7 @@
 
 import { deleteReviewAction } from '@/modules/property-reviews/presentation';
 import { useAuthMutation } from '@/shared/auth/useAuthMutation.hook';
-import { REVIEW_KEYS } from '@/constants/query-keys.constant';
+import { REVIEW_KEYS, USER_KEYS } from '@/constants/query-keys.constant';
 
 export const useDeleteReview = () => {
   return useAuthMutation({
@@ -12,7 +12,7 @@ export const useDeleteReview = () => {
       [REVIEW_KEYS.getReviewsByZone],
       [REVIEW_KEYS.getReviewsNearby],
       [REVIEW_KEYS.getReviewsByRealEstateId],
-      [REVIEW_KEYS.getReviewByUserId],
+      [USER_KEYS.currentUserSummary],
       [REVIEW_KEYS.getLatestReviews],
       [REVIEW_KEYS.checkUserReviewForAddress],
     ],

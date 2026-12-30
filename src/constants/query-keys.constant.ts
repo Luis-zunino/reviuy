@@ -7,7 +7,6 @@ export const REVIEW_KEYS = {
   getReviewsByRealEstateId: 'getReviewsByRealEstateId',
   getUserReviewVote: 'getUserReviewVote',
   checkUserReviewForAddress: 'checkUserReviewForAddress',
-  getReviewByUserId: 'getReviewByUserId',
   getReviewsByZone: 'getReviewsByZone',
   getReviewsNearby: 'getReviewsNearby',
   reverseGeocode: 'reverseGeocode',
@@ -25,4 +24,5 @@ export const REAL_ESTATE_REVIEWS = {
 
 export const USER_KEYS = {
   useVerifyAuthentication: 'useVerifyAuthentication',
+  currentUserSummary: 'currentUserSummary',
 };
