@@ -223,7 +223,7 @@ importers:
         version: 3.1197.0
       '@hookform/resolvers':
         specifier: ^7.0.21
-        version: 7.0.27(@standard-schema/spec@1.1.0)(ajv-formats@3.0.1(ajv@8.20.0))(ajv@8.20.0)(react-hook-form@7.94.0(@types/react@19.3.4)(react@19.3.1))(zod@4.6.7)
+        version: 7.0.26(@standard-schema/spec@1.1.0)(ajv-formats@3.0.1(ajv@8.20.0))(ajv@8.20.0)(react-hook-form@7.94.0(@types/react@19.3.4)(react@19.3.1))(zod@4.6.7)
       '@next/bundle-analyzer':
         specifier: 16.5.2
         version: 16.5.2
@@ -315,8 +315,8 @@ importers:
         specifier: ^0.4.6
         version: 0.4.6(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       nodemailer:
-        specifier: ^10.6.7
-        version: 10.6.11
+        specifier: ^11.1.0
+        version: 11.1.0
       react:
         specifier: 19.3.1
         version: 19.3.1
@@ -328,7 +328,7 @@ importers:
         version: 20.2.3(@types/react@19.3.4)(react@19.3.1)
       react-email:
         specifier: ^6.11.20
-        version: 6.11.23(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(supports-color@7.2.0)
+        version: 6.11.21(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(supports-color@7.2.0)
       react-hook-form:
         specifier: ^7.93.0
         version: 7.94.0(@types/react@19.3.4)(react@19.3.1)
@@ -337,7 +337,7 @@ importers:
         version: 5.0.0(leaflet@1.9.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       resend:
         specifier: ^6.45.1
-        version: 6.51.2(@react-email/render@2.3.2(react-dom@19.3.1(react@19.3.1))(react@19.3.1))
+        version: 6.51.0(@react-email/render@2.3.2(react-dom@19.3.1(react@19.3.1))(react@19.3.1))
       sharp:
         specifier: 0.35.6
         version: 0.35.6(@types/node@26.6.12)
@@ -920,8 +920,8 @@ packages:
   '@floating-ui/utils@0.2.12':
     resolution: {integrity: sha512-HpCo8tmWzLVad5s2d19EhAz5zqrrQ6s69qd6moPMQvkOuSwDT1YgRfWSVuc4ennqrgv3OHppiOGMQ7oC13yIww==}
 
-  '@hookform/resolvers@7.0.27':
-    resolution: {integrity: sha512-fV2NXz0RsNiW+VaIXvG+TKW5aK9WQeWu4m8OIlmJU/H4DVEm9cIrVYWf7wuw116LmL28IAvjbL2q9WkNbNH0xw==}
+  '@hookform/resolvers@7.0.26':
+    resolution: {integrity: sha512-vPU1hFNXVy3/5BVYpfSy2qyk0bbH+riBT5aDUcFBkaHpvcwjoLYkX+CGBgPEni4v1j1ARVBvquXRxHZd1twlFw==}
     peerDependencies:
       '@standard-schema/spec': ^1.0.0
       '@vinejs/vine': ^2.0.0 || ^3.0.0 || ^4.0.0
@@ -4441,8 +4441,8 @@ packages:
     resolution: {integrity: sha512-uSMWN9/XtWzxaE0d9ZNHe00Hda6028AXH3WRjTsK71neiPCSeL5nGSD9MXTQX/6Qx0k7Op1AyyinmIUw9fBzrg==}
     engines: {node: '>=18'}
 
-  nodemailer@10.6.11:
-    resolution: {integrity: sha512-Y5u2wkYQx/PmCG7UdN35eBSbp6SZV4fk59TRmgSWtqDFgoSZyOJI1tbCeCmyTUQGq/tmlS4Wl2an/reKg/g71Q==}
+  nodemailer@11.1.0:
+    resolution: {integrity: sha512-Bg69Z1Pb+k6fYoeoyJsNLmRWflW+sINpDq8+Ad5QDyEOT32qk/NpH6elDIqkrcEe7PHLrlRN+RJZp6z0nDFN0w==}
     engines: {node: '>=20.0.0'}
 
   npm-run-path@4.0.1:
@@ -4697,8 +4697,8 @@ packages:
       '@types/react':
         optional: true
 
-  react-email@6.11.23:
-    resolution: {integrity: sha512-gFHc3FDxXlOzLeF2r4sjIoWDEgd6cSIdOu2F2LByNcRhzySiXBJlKkB4P0y07krXkbj/wdRVcZsJ5Np4Kk4gSQ==}
+  react-email@6.11.21:
+    resolution: {integrity: sha512-QtBVpSK8HG/vj5oOYpufHGHvO5MEFaarYKxzPWVnaATm/5EzhooeWknWkeW7neyDCdPINilfnNY2VEje+CJO7A==}
     engines: {node: '>=20.19.0'}
     hasBin: true
     peerDependencies:
@@ -4790,8 +4790,8 @@ packages:
     resolution: {integrity: sha512-Xf0nWe6RseziFMu+Ap9biiUbmplq6S9/p+7w7YXP/JBHhrUDDUhwa+vANyubuqfZWTveU//DYVGsDG7RKL/vEw==}
     engines: {node: '>=0.10.0'}
 
-  resend@6.51.2:
-    resolution: {integrity: sha512-SG+QU7OrPSetQ+4IdL37cfn9wKC9XZeZvudV7cAcBopzZEvG1d/1lOigvcTyPuRROY4o7fqrXssi778D1+eu/w==}
+  resend@6.51.0:
+    resolution: {integrity: sha512-ImQWhf6WUEDeegxLZfJX0whgJWA2E9H27rXpb9OFXqMi6hjXec4YD84/qDsgmCk98deEvNKFT3xH91w2LmbRnw==}
     engines: {node: '>=20'}
     peerDependencies:
       '@react-email/render': '*'
@@ -6049,7 +6049,7 @@ snapshots:
 
   '@floating-ui/utils@0.2.12': {}
 
-  '@hookform/resolvers@7.0.27(@standard-schema/spec@1.1.0)(ajv-formats@3.0.1(ajv@8.20.0))(ajv@8.20.0)(react-hook-form@7.94.0(@types/react@19.3.4)(react@19.3.1))(zod@4.6.7)':
+  '@hookform/resolvers@7.0.26(@standard-schema/spec@1.1.0)(ajv-formats@3.0.1(ajv@8.20.0))(ajv@8.20.0)(react-hook-form@7.94.0(@types/react@19.3.4)(react@19.3.1))(zod@4.6.7)':
     dependencies:
       '@standard-schema/utils': 0.3.0
       react-hook-form: 7.94.0(@types/react@19.3.4)(react@19.3.1)
@@ -9368,7 +9368,7 @@ snapshots:
 
   node-releases@2.0.66: {}
 
-  nodemailer@10.6.11: {}
+  nodemailer@11.1.0: {}
 
   npm-run-path@4.0.1:
     dependencies:
@@ -9642,7 +9642,7 @@ snapshots:
     optionalDependencies:
       '@types/react': 19.3.4
 
-  react-email@6.11.23(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(supports-color@7.2.0):
+  react-email@6.11.21(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(supports-color@7.2.0):
     dependencies:
       '@babel/parser': 7.29.2
       '@babel/traverse': 7.29.0(supports-color@7.2.0)
@@ -9755,7 +9755,7 @@ snapshots:
 
   require-from-string@2.0.2: {}
 
-  resend@6.51.2(@react-email/render@2.3.2(react-dom@19.3.1(react@19.3.1))(react@19.3.1)):
+  resend@6.51.0(@react-email/render@2.3.2(react-dom@19.3.1(react@19.3.1))(react@19.3.1)):
     dependencies:
       postal-mime: 2.7.6
       standardwebhooks: 1.1.1
