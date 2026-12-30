@@ -34,6 +34,19 @@ describe('Login flow', () => {
     globalThis.localStorage?.clear();
   });
 
+  it('links to the terms and the privacy policy', () => {
+    render(<Login />);
+
+    expect(screen.getByRole('link', { name: 'Términos y Condiciones' })).toHaveAttribute(
+      'href',
+      '/terminos'
+    );
+    expect(screen.getByRole('link', { name: 'Política de Privacidad' })).toHaveAttribute(
+      'href',
+      '/privacidad'
+    );
+  });
+
   it('calls signInWithGoogleServer and redirects on Google button click', async () => {
     signInWithGoogleServerMock.mockResolvedValue({ url: 'https://google.com/auth' });
     const user = userEvent.setup();

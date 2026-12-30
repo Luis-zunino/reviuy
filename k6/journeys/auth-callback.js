@@ -4,12 +4,11 @@
 //
 // This journey tests the SERVER-SIDE portion of authentication:
 //   1. Verify session via getUser (callback's key check)
-//   2. Check user metadata terms_accepted_at
-//   3. Simulate updateUser for first-login terms acceptance
+//   2. Check that the terms are accepted (app_metadata.terms_version)
 //
 // This does NOT test Google OAuth itself (external to the app).
 // What it tests: Supabase Auth API under load, session validation,
-// and user metadata operations — the critical auth path.
+// and terms metadata — the critical auth path.
 // Login is done once in setup() — all VUs reuse the same session.
 
 import http from 'k6/http';
@@ -64,42 +63,11 @@ export default function (data) {
 
   const userData = JSON.parse(userRes.body);
 
-  // ---- Step 3: Check terms (callback's branching logic) ----
-  const hasTerms = Boolean(userData?.user_metadata?.terms_accepted_at);
-  console.log(`[auth-callback] loadtest-0 — has_terms: ${hasTerms}`);
-
-  // ---- Step 4: Simulate callback's updateUser for terms acceptance ----
-  if (!hasTerms) {
-    const updateRes = http.put(
-      `${supabaseUrl}/auth/v1/user`,
-      JSON.stringify({
-        data: {
-          terms_accepted_at: new Date().toISOString(),
-          privacy_accepted_at: new Date().toISOString(),
-          terms_version: 'v1',
-        },
-      }),
-      {
-        headers: {
-          'Content-Type': 'application/json',
-          apikey: SUPABASE_SERVICE_KEY,
-          Authorization: `Bearer ${accessToken}`,
-        },
-        tags: { type: 'api' },
-      }
-    );
-
-    check(updateRes, {
-      'updateUser returns 200': (r) => r.status === 200,
-      'terms_accepted_at persisted': (r) => {
-        try {
-          return JSON.parse(r.body)?.user_metadata?.terms_accepted_at !== undefined;
-        } catch {
-          return false;
-        }
-      },
-    });
-  }
+  // ---- Step 2: Check terms (callback's branching logic) ----
+  // Los términos los firma solo el servidor en app_metadata; el seed ya los deja aceptados.
+  check(userData, {
+    'terms accepted in app_metadata': (u) => Boolean(u?.app_metadata?.terms_version),
+  });
 }
 
 export function teardown() {

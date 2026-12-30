@@ -1,5 +1,6 @@
 import { captureException, flush } from '@sentry/nextjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { CURRENT_TERMS_VERSION } from '@/constants/legal-terms.constant';
 import {
   reportRealEstateAction,
   reportRealEstateReviewAction,
@@ -22,7 +23,15 @@ vi.mock('@/lib/redis', () => ({ withRateLimit: vi.fn() }));
 vi.mock('@/lib/supabase/server', () => ({
   createSupabaseServerClient: async () => ({
     auth: {
-      getUser: async () => ({ data: { user: { id: 'user-1', email: 'user@reviuy.qa' } } }),
+      getUser: async () => ({
+        data: {
+          user: {
+            id: 'user-1',
+            email: 'user@reviuy.qa',
+            app_metadata: { terms_version: CURRENT_TERMS_VERSION },
+          },
+        },
+      }),
     },
     rpc,
     from: () => ({ select: () => ({ eq: () => ({ maybeSingle }) }) }),

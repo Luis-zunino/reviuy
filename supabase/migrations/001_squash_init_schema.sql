@@ -5465,3 +5465,170 @@ select cron.schedule(
   '15 * * * *',
   $cron$delete from public.rate_limits where window_start < now() - interval '24 hours'$cron$
 );
+
+-- =============================================================================
+-- 019: HISTORIAL Y EXIGENCIA DE LOS TÉRMINOS
+-- =============================================================================
+-- Problema: la aceptación solo se controlaba al navegar. Con la anon key y una
+-- sesión válida se podía escribir por REST/RPC sin haber aceptado, y cada
+-- aceptación pisaba la anterior en app_metadata (sin historial).
+--
+-- Solución:
+--   - terms_acceptances guarda una fila por usuario y versión.
+--   - Un trigger en auth.users la escribe cuando el servidor firma
+--     app_metadata.terms_version. Así el historial y la firma no pueden divergir.
+--   - Un trigger en las tablas de contenido rechaza escrituras de usuarios sin los
+--     términos vigentes. Cubre RPCs y REST, incluso los que se agreguen después.
+-- Alternativas descartadas:
+--   - Validar en cada RPC: hay más de diez y no cubre los INSERT directos.
+--   - Leer la versión del JWT: queda viejo hasta una hora después de aceptar.
+--   - Guardar IP y user agent: son datos personales y la versión y la fecha alcanzan.
+-- Al borrar la cuenta el historial se borra (la política de privacidad lo promete).
+--
+-- En una base que ya tiene esta migración, db push no la re-aplica: ejecutar a mano desde
+-- acá hasta el final del archivo (es idempotente), DESPUÉS del deploy de la app. La
+-- versión anterior deja navegar a quienes solo tienen la marca vieja en user_metadata, y
+-- acá sus escrituras se rechazan.
+-- =============================================================================
+
+-- Debe coincidir con CURRENT_TERMS_VERSION (src/constants/legal-terms.constant.ts);
+-- lo verifica termsEnforcement.test.ts. Para subir la versión: primero el deploy de
+-- la app y después reemplazar esta función en la base.
+create or replace function public.current_terms_version () returns text
+language sql immutable
+set search_path = ''
+as $function$ select 'v2'::text $function$;
+
+revoke execute on function public.current_terms_version() from public, anon, authenticated;
+
+create table if not exists public.terms_acceptances (
+  user_id uuid not null references auth.users (id) on delete cascade,
+  terms_version text not null,
+  accepted_at timestamptz not null default now(),
+  primary key (user_id, terms_version),
+  constraint terms_acceptances_version_chk check (terms_version ~ '^v[0-9]{1,6}$')
+);
+
+comment on table public.terms_acceptances is
+  'Qué versión de los términos aceptó cada usuario y cuándo. La escribe record_terms_acceptance.';
+
+-- Solo el servidor: el usuario no puede leerla ni firmar por su cuenta.
+alter table public.terms_acceptances enable row level security;
+revoke all on public.terms_acceptances from public, anon, authenticated, service_role;
+grant select on public.terms_acceptances to service_role;
+
+drop policy if exists terms_acceptances_service_role_all on public.terms_acceptances;
+create policy terms_acceptances_service_role_all on public.terms_acceptances
+  for all to service_role
+  using (true)
+  with check (true);
+
+-- -----------------------------------------------------------------------------
+-- Historial
+-- -----------------------------------------------------------------------------
+-- raw_app_meta_data solo lo escribe service_role; raw_user_meta_data lo edita el
+-- propio usuario y por eso no cuenta. Una versión con otro formato se ignora en vez
+-- de fallar: un error acá impediría iniciar sesión.
+create or replace function public.record_terms_acceptance () returns trigger
+language plpgsql security definer
+set search_path = ''
+as $function$
+declare
+  v_version text := new.raw_app_meta_data ->> 'terms_version';
+begin
+  if v_version ~ '^v[0-9]{1,6}$' then
+    insert into public.terms_acceptances (user_id, terms_version)
+    values (new.id, v_version)
+    on conflict (user_id, terms_version) do nothing;
+  end if;
+  return null;
+end;
+$function$;
+
+revoke execute on function public.record_terms_acceptance() from public, anon, authenticated;
+
+drop trigger if exists record_terms_acceptance_trigger on auth.users;
+create trigger record_terms_acceptance_trigger
+  after insert or update of raw_app_meta_data on auth.users
+  for each row
+  execute function public.record_terms_acceptance();
+
+-- Quienes ya firmaron en app_metadata conservan su fecha. Los que solo tienen la
+-- marca vieja en user_metadata (editable por ellos) tienen que volver a aceptar.
+insert into public.terms_acceptances (user_id, terms_version, accepted_at)
+select
+  u.id,
+  u.raw_app_meta_data ->> 'terms_version',
+  case
+    when u.raw_app_meta_data ->> 'terms_accepted_at' ~ '^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}'
+      then (u.raw_app_meta_data ->> 'terms_accepted_at')::timestamptz
+    else now()
+  end
+from auth.users u
+where u.raw_app_meta_data ->> 'terms_version' ~ '^v[0-9]{1,6}$'
+on conflict (user_id, terms_version) do nothing;
+
+-- -----------------------------------------------------------------------------
+-- Exigencia
+-- -----------------------------------------------------------------------------
+-- Vale la versión vigente o una posterior: durante un cambio de versión la app
+-- puede firmar la nueva antes de que se actualice la base.
+create or replace function public.require_current_terms () returns trigger
+language plpgsql security definer
+set search_path = ''
+as $function$
+declare
+  v_user_id uuid := auth.uid();
+begin
+  -- Sin usuario: service_role, cron o borrado de cuenta.
+  if v_user_id is null then
+    return new;
+  end if;
+
+  -- Quien no acepta los términos igual puede borrar lo suyo (soft delete).
+  if tg_op = 'UPDATE'
+    and to_jsonb(old) ->> 'deleted_at' is null
+    and to_jsonb(new) ->> 'deleted_at' is not null then
+    return new;
+  end if;
+
+  if not exists (
+    select 1
+    from public.terms_acceptances a
+    where a.user_id = v_user_id
+      and substr(a.terms_version, 2)::int >= substr(public.current_terms_version(), 2)::int
+  ) then
+    raise exception 'Debés aceptar los términos vigentes para continuar.'
+      using errcode = '42501';
+  end if;
+
+  return new;
+end;
+$function$;
+
+revoke execute on function public.require_current_terms() from public, anon, authenticated;
+
+-- pg_trigger_depth() = 0: solo la escritura que pidió el usuario, no los contadores
+-- que actualizan otros triggers (si no, borrar una reseña podría fallar).
+do $$
+declare
+  v_table text;
+begin
+  foreach v_table in array array[
+    'reviews', 'review_rooms', 'review_images', 'review_votes', 'review_favorites',
+    'review_reports', 'real_estates', 'real_estate_votes', 'real_estate_favorites',
+    'real_estate_reports', 'real_estate_reviews', 'real_estate_review_votes',
+    'real_estate_review_reports'
+  ] loop
+    execute format('drop trigger if exists require_current_terms_trigger on public.%I', v_table);
+    execute format(
+      'create trigger require_current_terms_trigger
+         before insert or update on public.%I
+         for each row
+         when (pg_trigger_depth() = 0)
+         execute function public.require_current_terms()',
+      v_table
+    );
+  end loop;
+end;
+$$;

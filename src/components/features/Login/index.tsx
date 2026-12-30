@@ -1,6 +1,8 @@
+import Link from 'next/link';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Mail } from 'lucide-react';
+import { PagesUrls } from '@/enums';
 import { useLogin } from './hooks';
 import { GoogleIcon } from '../../common/GoogleIcon';
 
@@ -68,6 +70,18 @@ export const Login = () => {
           )}
         </Button>
       </form>
+
+      <p className="text-center text-xs text-muted-gray dark:text-reviuy-gray-400">
+        Si es tu primera vez, vas a tener que aceptar los{' '}
+        <Link href={PagesUrls.TERMS_AND_CONDITIONS} className="p-0 underline">
+          Términos y Condiciones
+        </Link>{' '}
+        y la{' '}
+        <Link href={PagesUrls.PRIVACY_POLICY} className="p-0 underline">
+          Política de Privacidad
+        </Link>
+        .
+      </p>
     </div>
   );
 };

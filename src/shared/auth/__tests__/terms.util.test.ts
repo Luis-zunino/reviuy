@@ -14,17 +14,16 @@ describe('hasAcceptedCurrentTerms', () => {
     ).toBe(true);
   });
 
-  it('returns true when the current version lives in user_metadata (legacy fallback)', () => {
-    expect(
-      hasAcceptedCurrentTerms({ user_metadata: { terms_version: CURRENT_TERMS_VERSION } })
-    ).toBe(true);
+  it('ignores user_metadata, which the user can edit from the browser', () => {
+    const user = { app_metadata: {}, user_metadata: { terms_version: CURRENT_TERMS_VERSION } };
+
+    expect(hasAcceptedCurrentTerms(user)).toBe(false);
   });
 
   it('returns false when the accepted version is older, even with terms_accepted_at present', () => {
     expect(
       hasAcceptedCurrentTerms({
-        app_metadata: { terms_version: 'v1' },
-        user_metadata: { terms_version: 'v1', terms_accepted_at: '2026-01-01' },
+        app_metadata: { terms_version: 'v1', terms_accepted_at: '2026-01-01' },
       })
     ).toBe(false);
   });

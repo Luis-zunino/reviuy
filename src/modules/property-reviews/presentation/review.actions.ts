@@ -8,6 +8,7 @@ import {
 import { SupabasePropertyReviewCommandRepository } from '../infrastructure/repositories/supabase-property-review-command.repository';
 import type { CreatePropertyReviewInput } from '../domain';
 import { createServerActionDeps } from '@/shared/auth/create-server-action-deps.util';
+import { requireAcceptedTerms } from '@/shared/auth/require-accepted-terms.util';
 import { createError } from '@/lib/errors';
 
 export async function createReviewAction(input: CreatePropertyReviewInput) {
@@ -17,6 +18,7 @@ export async function createReviewAction(input: CreatePropertyReviewInput) {
     data: { user },
   } = await supabase.auth.getUser();
   if (!user) throw createError('UNAUTHORIZED', 'Debés iniciar sesión.');
+  requireAcceptedTerms(user);
 
   const createPropertyReviewUseCase = createCreatePropertyReviewUseCase({
     getCurrentUserId,
@@ -34,6 +36,7 @@ export async function updateReviewAction(reviewId: string, updateData: unknown) 
     data: { user },
   } = await supabase.auth.getUser();
   if (!user) throw createError('UNAUTHORIZED', 'Debés iniciar sesión.');
+  requireAcceptedTerms(user);
 
   const updatePropertyReviewUseCase = createUpdatePropertyReviewUseCase({
     getCurrentUserId,

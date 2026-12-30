@@ -5,9 +5,12 @@ CREATE EXTENSION IF NOT EXISTS pgtap;
 
 SELECT plan(20);
 
-INSERT INTO auth.users (id, email) VALUES
+INSERT INTO auth.users (id, email, raw_app_meta_data)
+SELECT u.id::uuid, u.email, jsonb_build_object('terms_version', public.current_terms_version())
+FROM (VALUES
   ('33333333-3333-3333-3333-333333333333', 'fotos-a@example.com'),
-  ('44444444-4444-4444-4444-444444444444', 'fotos-b@example.com');
+  ('44444444-4444-4444-4444-444444444444', 'fotos-b@example.com')
+) AS u (id, email);
 
 INSERT INTO public.reviews
   (id, user_id, title, description, rating, address_text, address_osm_id, latitude, longitude, property_type)

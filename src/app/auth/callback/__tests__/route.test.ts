@@ -45,7 +45,7 @@ describe('GET /auth/callback', () => {
 
   it('redirects to home when the user accepted the current terms', async () => {
     mockExchangeCodeForSession.mockResolvedValue({
-      data: { user: { user_metadata: { terms_version: CURRENT_TERMS_VERSION } } },
+      data: { user: { app_metadata: { terms_version: CURRENT_TERMS_VERSION } } },
       error: null,
     });
     const { GET } = await import('../route');
@@ -61,7 +61,7 @@ describe('GET /auth/callback', () => {
     ['a user with an outdated terms version', { terms_version: 'v0' }],
   ])('redirects %s to accept the terms', async (_label, metadata) => {
     mockExchangeCodeForSession.mockResolvedValue({
-      data: { user: { user_metadata: metadata } },
+      data: { user: { app_metadata: metadata } },
       error: null,
     });
     const { GET } = await import('../route');

@@ -19,7 +19,7 @@ vi.mock('@supabase/ssr', () => ({
   createServerClient: createServerClientMock,
 }));
 
-const ACCEPTED = { sub: 'user-1', user_metadata: { terms_version: CURRENT_TERMS_VERSION } };
+const ACCEPTED = { sub: 'user-1', app_metadata: { terms_version: CURRENT_TERMS_VERSION } };
 
 /** Configura la sesión simulada y, opcionalmente, un refresh de token durante getClaims. */
 const mockSession = (
@@ -98,8 +98,8 @@ describe('proxy', () => {
   });
 
   it.each([
-    ['without terms', { sub: 'user-1', user_metadata: {} }],
-    ['with an outdated version', { sub: 'user-1', user_metadata: { terms_version: 'v0' } }],
+    ['without terms', { sub: 'user-1', app_metadata: {} }],
+    ['with an outdated version', { sub: 'user-1', app_metadata: { terms_version: 'v0' } }],
   ])('redirects a logged-in user %s to accept the terms', async (_label, claims) => {
     mockSession(claims);
 
@@ -111,7 +111,7 @@ describe('proxy', () => {
   it.each(['/auth/accept-terms', '/auth/callback', '/terminos', '/privacidad'])(
     'does not enforce terms on %s',
     async (path) => {
-      mockSession({ sub: 'user-1', user_metadata: {} });
+      mockSession({ sub: 'user-1', app_metadata: {} });
 
       const response = await run(path);
 
@@ -120,7 +120,7 @@ describe('proxy', () => {
   );
 
   it('does not redirect POST requests (server actions) or API routes for terms', async () => {
-    mockSession({ sub: 'user-1', user_metadata: {} });
+    mockSession({ sub: 'user-1', app_metadata: {} });
 
     const post = await run('/home', { method: 'POST' });
     const api = await run('/api/contact');
@@ -149,7 +149,7 @@ describe('proxy', () => {
   });
 
   it('keeps refreshed session cookies on redirects', async () => {
-    mockSession({ sub: 'user-1', user_metadata: {} }, [
+    mockSession({ sub: 'user-1', app_metadata: {} }, [
       { name: 'sb-access-token', value: 'new-token' },
     ]);
 

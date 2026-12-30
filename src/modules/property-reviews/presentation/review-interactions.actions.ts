@@ -8,6 +8,7 @@ import {
 } from '../application';
 import { SupabasePropertyReviewCommandRepository } from '../infrastructure/repositories/supabase-property-review-command.repository';
 import { createServerActionDeps } from '@/shared/auth/create-server-action-deps.util';
+import { requireAcceptedTerms } from '@/shared/auth/require-accepted-terms.util';
 import { createError } from '@/lib/errors';
 
 export async function voteReviewAction(reviewId: string, voteType: VoteType, path?: string) {
@@ -17,6 +18,7 @@ export async function voteReviewAction(reviewId: string, voteType: VoteType, pat
     data: { user },
   } = await supabase.auth.getUser();
   if (!user) throw createError('UNAUTHORIZED', 'Debés iniciar sesión.');
+  requireAcceptedTerms(user);
 
   const votePropertyReviewUseCase = createVotePropertyReviewUseCase({
     getCurrentUserId,
@@ -38,6 +40,7 @@ export async function toggleFavoriteReviewAction(reviewId: string) {
     data: { user },
   } = await supabase.auth.getUser();
   if (!user) throw createError('UNAUTHORIZED', 'Debés iniciar sesión.');
+  requireAcceptedTerms(user);
 
   const toggleFavoritePropertyReviewUseCase = createToggleFavoritePropertyReviewUseCase({
     getCurrentUserId,

@@ -151,6 +151,10 @@ jobs:
           # 3. Load test users (20) — via Auth Admin API
           node -e '
           const { createClient } = require("@supabase/supabase-js");
+          // La base rechaza escrituras de usuarios sin los términos vigentes.
+          const [, termsVersion] = require("fs")
+            .readFileSync("src/constants/legal-terms.constant.ts", "utf8")
+            .match(/CURRENT_TERMS_VERSION = .(v[0-9]+)/);
           const sb = createClient(
             process.env.SUPABASE_URL,
             process.env.SUPABASE_SERVICE_KEY
@@ -161,6 +165,7 @@ jobs:
                 email: "loadtest-" + i + "@reviuy.qa",
                 password: process.env.TEST_PASSWORD,
                 email_confirm: true,
+                app_metadata: { terms_version: termsVersion },
                 user_metadata: { is_load_test_user: true }
               });
               if (error && !error.message.includes("already been registered")) {

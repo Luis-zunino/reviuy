@@ -8,6 +8,7 @@ import {
 import { ResendReportNotifier, SupabaseModerationCommandRepository } from '../infrastructure';
 import type { ReportActionResponse } from '../domain';
 import { createServerActionDeps } from '@/shared/auth/create-server-action-deps.util';
+import { requireAcceptedTerms } from '@/shared/auth/require-accepted-terms.util';
 import { createError } from '@/lib/errors';
 
 export async function reportReviewAction(input: unknown): Promise<ReportActionResponse> {
@@ -17,6 +18,7 @@ export async function reportReviewAction(input: unknown): Promise<ReportActionRe
     data: { user },
   } = await supabase.auth.getUser();
   if (!user) throw createError('UNAUTHORIZED', 'Debés iniciar sesión.');
+  requireAcceptedTerms(user);
 
   const reportReviewUseCase = createReportReviewUseCase({
     getCurrentUserId,
@@ -35,6 +37,7 @@ export async function reportRealEstateAction(input: unknown): Promise<ReportActi
     data: { user },
   } = await supabase.auth.getUser();
   if (!user) throw createError('UNAUTHORIZED', 'Debés iniciar sesión.');
+  requireAcceptedTerms(user);
 
   const reportRealEstateUseCase = createReportRealEstateUseCase({
     getCurrentUserId,
@@ -53,6 +56,7 @@ export async function reportRealEstateReviewAction(input: unknown): Promise<Repo
     data: { user },
   } = await supabase.auth.getUser();
   if (!user) throw createError('UNAUTHORIZED', 'Debés iniciar sesión.');
+  requireAcceptedTerms(user);
 
   const reportRealEstateReviewUseCase = createReportRealEstateReviewUseCase({
     getCurrentUserId,

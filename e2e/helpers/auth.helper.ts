@@ -76,11 +76,9 @@ export async function ensureTestUser(
   if (existing) {
     await admin.auth.admin.updateUserById(existing.id, {
       password: credentials.password,
-      user_metadata: {
-        ...existing.user_metadata,
-        terms_accepted_at: existing.user_metadata?.terms_accepted_at ?? new Date().toISOString(),
-        privacy_accepted_at:
-          existing.user_metadata?.privacy_accepted_at ?? new Date().toISOString(),
+      app_metadata: {
+        ...existing.app_metadata,
+        terms_accepted_at: existing.app_metadata?.terms_accepted_at ?? new Date().toISOString(),
         terms_version: CURRENT_TERMS_VERSION,
       },
     });
@@ -91,9 +89,8 @@ export async function ensureTestUser(
     email: credentials.email,
     password: credentials.password,
     email_confirm: true,
-    user_metadata: {
+    app_metadata: {
       terms_accepted_at: new Date().toISOString(),
-      privacy_accepted_at: new Date().toISOString(),
       terms_version: CURRENT_TERMS_VERSION,
     },
   });

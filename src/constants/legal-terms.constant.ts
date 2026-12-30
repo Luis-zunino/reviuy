@@ -1,4 +1,3 @@
-/** Versión actual de términos — subí este número para forzar re-acceptance */
 export const CURRENT_TERMS_VERSION = 'v2';
 
 export const LEGAL_TERMS_TEXT = `1. Aceptación

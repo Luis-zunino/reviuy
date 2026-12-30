@@ -118,16 +118,19 @@ INSERT INTO auth.users (id, aud, role, email, encrypted_password, email_confirme
 VALUES
   ('11111111-1111-1111-1111-111111111111', 'authenticated', 'authenticated',
    'usecase-a@reviuy.qa', extensions.crypt('TestPassword123!', gen_salt('bf', 10)),
-   now(), '{"provider":"email","providers":["email"]}'::jsonb,
-   '{"terms_accepted_at":"2024-01-01T00:00:00Z","terms_version":"v1"}'::jsonb),
+   now(), '{"provider":"email","providers":["email"]}'::jsonb
+     || jsonb_build_object('terms_version', public.current_terms_version()),
+   '{}'::jsonb),
   ('22222222-2222-2222-2222-222222222222', 'authenticated', 'authenticated',
    'usecase-b@reviuy.qa', extensions.crypt('TestPassword123!', gen_salt('bf', 10)),
-   now(), '{"provider":"email","providers":["email"]}'::jsonb,
-   '{"terms_accepted_at":"2024-01-01T00:00:00Z","terms_version":"v1"}'::jsonb),
+   now(), '{"provider":"email","providers":["email"]}'::jsonb
+     || jsonb_build_object('terms_version', public.current_terms_version()),
+   '{}'::jsonb),
   ('33333333-3333-3333-3333-333333333333', 'authenticated', 'authenticated',
    'usecase-c@reviuy.qa', extensions.crypt('TestPassword123!', gen_salt('bf', 10)),
-   now(), '{"provider":"email","providers":["email"]}'::jsonb,
-   '{"terms_accepted_at":"2024-01-01T00:00:00Z","terms_version":"v1"}'::jsonb);
+   now(), '{"provider":"email","providers":["email"]}'::jsonb
+     || jsonb_build_object('terms_version', public.current_terms_version()),
+   '{}'::jsonb);
 
 -- =============================================================================
 -- 1. CREATE_REVIEW — happy path

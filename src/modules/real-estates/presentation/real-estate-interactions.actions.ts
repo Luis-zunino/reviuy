@@ -9,6 +9,7 @@ import {
 } from '../application';
 import { SupabaseRealEstateCommandRepository } from '../infrastructure';
 import { createServerActionDeps } from '@/shared/auth/create-server-action-deps.util';
+import { requireAcceptedTerms } from '@/shared/auth/require-accepted-terms.util';
 import { createError } from '@/lib/errors';
 
 const voteTypeSchema = z.enum(VoteType);
@@ -20,6 +21,7 @@ export const voteRealEstateAction = async (realEstateId: string, voteType: VoteT
     data: { user },
   } = await supabase.auth.getUser();
   if (!user) throw createError('UNAUTHORIZED', 'Debés iniciar sesión.');
+  requireAcceptedTerms(user);
 
   const voteRealEstateUseCase = createVoteRealEstateUseCase({
     getCurrentUserId,
@@ -39,6 +41,7 @@ export const voteRealEstateReviewAction = async (reviewId: string, voteType: Vot
     data: { user },
   } = await supabase.auth.getUser();
   if (!user) throw createError('UNAUTHORIZED', 'Debés iniciar sesión.');
+  requireAcceptedTerms(user);
 
   const voteRealEstateReviewUseCase = createVoteRealEstateReviewUseCase({
     getCurrentUserId,
@@ -58,6 +61,7 @@ export const toggleFavoriteRealEstateAction = async (realEstateId: string) => {
     data: { user },
   } = await supabase.auth.getUser();
   if (!user) throw createError('UNAUTHORIZED', 'Debés iniciar sesión.');
+  requireAcceptedTerms(user);
 
   const toggleFavoriteRealEstateUseCase = createToggleFavoriteRealEstateUseCase({
     getCurrentUserId,
