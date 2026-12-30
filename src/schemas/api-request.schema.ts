@@ -59,8 +59,3 @@ export const reportRealEstateReviewApiSchema = z.object({
   reason: reportReason,
   message: reportMessage,
 });
-
-export type ContactApiInput = z.infer<typeof contactApiSchema>;
-export type ReportReviewApiInput = z.infer<typeof reportReviewApiSchema>;
-export type ReportRealEstateApiInput = z.infer<typeof reportRealEstateApiSchema>;
-export type ReportRealEstateReviewApiInput = z.infer<typeof reportRealEstateReviewApiSchema>;

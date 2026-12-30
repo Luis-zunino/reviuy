@@ -73,16 +73,3 @@ export async function deleteReviewImageAction(imageId: string, reviewId: string)
 
   return repository.delete({ imageId, reviewId });
 }
-
-export async function getReviewImagesAction(reviewId: string) {
-  const { supabase } = await createServerActionDeps();
-
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) throw createError('UNAUTHORIZED', 'Debés iniciar sesión para ver imágenes.');
-
-  const repository = new SupabaseReviewImageRepository(supabase);
-
-  return repository.getByReviewId({ reviewId });
-}

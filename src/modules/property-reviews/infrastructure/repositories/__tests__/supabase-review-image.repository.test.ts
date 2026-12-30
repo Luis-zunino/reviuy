@@ -247,40 +247,4 @@ describe('SupabaseReviewImageRepository', () => {
       expect(deleteImage).not.toHaveBeenCalled();
     });
   });
-
-  describe('getByReviewId', () => {
-    const mockImages = [
-      { id: 'img-1', url: 'https://example.com/1.jpg', order: 0 },
-      { id: 'img-2', url: 'https://example.com/2.jpg', order: 1 },
-    ];
-
-    it('returns images for a review', async () => {
-      mockBuilder = createMockBuilder(mockImages);
-      mockSupabase.from.mockReturnValue(mockBuilder);
-
-      const result = await repository.getByReviewId({ reviewId: 'review-1' });
-
-      expect(result).toEqual(mockImages);
-    });
-
-    it('returns empty array when data is null', async () => {
-      mockBuilder = createMockBuilder(null);
-      mockSupabase.from.mockReturnValue(mockBuilder);
-
-      const result = await repository.getByReviewId({ reviewId: 'review-1' });
-
-      expect(result).toEqual([]);
-    });
-
-    it('throws on DB error', async () => {
-      const errorBuilder = createMockBuilder(null);
-      errorBuilder.then = (onfulfilled: any) =>
-        Promise.resolve({ data: null, error: { message: 'DB error' } }).then(onfulfilled);
-      mockSupabase.from.mockReturnValue(errorBuilder);
-
-      await expect(repository.getByReviewId({ reviewId: 'review-1' })).rejects.toThrow(
-        'Error al obtener las imágenes'
-      );
-    });
-  });
 });

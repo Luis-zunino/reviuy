@@ -10,8 +10,6 @@ import type {
   UploadReviewImageResult,
   DeleteReviewImageInput,
   DeleteReviewImageResult,
-  GetReviewImagesInput,
-  GetReviewImagesOutput,
   ReviewImage,
 } from '../../domain';
 
@@ -124,19 +122,5 @@ export class SupabaseReviewImageRepository implements ReviewImageRepository {
     await deleteImage(image.path).catch(() => null);
 
     return { success: true, message: 'Imagen eliminada.' };
-  }
-
-  async getByReviewId(input: GetReviewImagesInput): Promise<GetReviewImagesOutput> {
-    const { data, error } = await this.supabase
-      .from('review_images')
-      .select('*')
-      .eq('review_id', input.reviewId)
-      .order('created_at', { ascending: true });
-
-    if (error) {
-      throw createError('INTERNAL_ERROR', 'Error al obtener las imágenes.');
-    }
-
-    return (data ?? []) as ReviewImage[];
   }
 }

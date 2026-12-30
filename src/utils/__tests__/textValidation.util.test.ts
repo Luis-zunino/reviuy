@@ -3,17 +3,13 @@ import { readFileSync } from 'node:fs';
 import { TextValidationIssue } from '../types';
 
 const mockIsProfane = vi.hoisted(() => vi.fn());
-const mockClean = vi.hoisted(() => vi.fn());
 const mockAddWords = vi.hoisted(() => vi.fn());
-const mockRemoveWords = vi.hoisted(() => vi.fn());
 
 vi.mock('bad-words', () => ({
   Filter: function FilterMock() {
     return {
       isProfane: mockIsProfane,
-      clean: mockClean,
       addWords: mockAddWords,
-      removeWords: mockRemoveWords,
     };
   },
 }));
@@ -23,13 +19,11 @@ import type { TextValidationResult } from '../types';
 
 let textValidator: TextValidator;
 let validateText: (text: string) => TextValidationResult;
-let cleanText: (text: string) => string;
 
 describe('TextValidator', () => {
   beforeEach(async () => {
     vi.clearAllMocks();
     mockIsProfane.mockReturnValue(false);
-    mockClean.mockImplementation((text: string) => text);
 
     // Con --no-isolate el módulo puede quedar cacheado con el filtro real,
     // así que forzamos a recargarlo para que el singleton use el mock.
@@ -37,7 +31,6 @@ describe('TextValidator', () => {
     const util = await import('../textValidation.util');
     textValidator = util.textValidator;
     validateText = util.validateText;
-    cleanText = util.cleanText;
   });
 
   describe('validate', () => {
@@ -171,31 +164,6 @@ describe('TextValidator', () => {
       expect(textValidator.hasDocumentNumber('123')).toBe(false);
     });
   });
-
-  describe('clean', () => {
-    it('delegates to filter.clean', () => {
-      mockClean.mockReturnValue('****');
-
-      expect(textValidator.clean('bad word')).toBe('****');
-      expect(mockClean).toHaveBeenCalledWith('bad word');
-    });
-  });
-
-  describe('addWords', () => {
-    it('delegates to filter.addWords', () => {
-      textValidator.addWords('custom1', 'custom2');
-
-      expect(mockAddWords).toHaveBeenCalledWith('custom1', 'custom2');
-    });
-  });
-
-  describe('removeWords', () => {
-    it('delegates to filter.removeWords', () => {
-      textValidator.removeWords('badword1');
-
-      expect(mockRemoveWords).toHaveBeenCalledWith('badword1');
-    });
-  });
 });
 
 describe('validateText helper', () => {
@@ -213,13 +181,5 @@ describe('validateText helper', () => {
 
     expect(result).toBeDefined();
     expect(result.isValid).toBeDefined();
-  });
-});
-
-describe('cleanText helper', () => {
-  it('delegates to textValidator.clean', () => {
-    mockClean.mockReturnValue('****');
-
-    expect(cleanText('bad')).toBe('****');
   });
 });

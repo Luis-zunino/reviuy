@@ -10,8 +10,3 @@ export interface LoadingProps {
 export interface SkeletonProps {
   className?: string;
 }
-
-export interface ListSkeletonProps {
-  items?: number;
-  variant?: 'default' | 'compact';
-}
