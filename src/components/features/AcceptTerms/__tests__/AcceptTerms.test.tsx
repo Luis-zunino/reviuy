@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { render, screen, waitFor } from '@testing-library/react';
+import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { AcceptTerms } from '../AcceptTerms';
@@ -62,6 +62,18 @@ vi.mock('sonner', () => ({
   },
 }));
 
+const getAcceptButton = () => screen.getByRole('button', { name: /aceptar y continuar/i });
+
+const renderAndScrollToBottom = async () => {
+  render(<AcceptTerms />);
+
+  // El título aparece antes de que el efecto registre el observer: si se simula el
+  // scroll en ese momento, se pierde y el botón nunca se habilita.
+  await waitFor(() => expect(mockObserve).toHaveBeenCalled());
+
+  act(() => intersectionCallback([{ isIntersecting: true }]));
+};
+
 describe('AcceptTerms', () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -110,27 +122,15 @@ describe('AcceptTerms', () => {
       expect(screen.getByText('Aceptar Términos y Condiciones')).toBeInTheDocument();
     });
 
-    const button = screen.getByRole('button', { name: /aceptar y continuar/i });
-    expect(button).toBeDisabled();
+    expect(getAcceptButton()).toBeDisabled();
   });
 
   it('enables button when scrolled to bottom and accepting terms signs server-side and redirects', async () => {
-    render(<AcceptTerms />);
-
-    await waitFor(() => {
-      expect(screen.getByText('Aceptar Términos y Condiciones')).toBeInTheDocument();
-    });
-
-    // Simulate scroll to bottom via IntersectionObserver
-    intersectionCallback([{ isIntersecting: true }]);
-
-    await waitFor(() => {
-      const button = screen.getByRole('button', { name: /aceptar y continuar/i });
-      expect(button).toBeDisabled();
-    });
+    await renderAndScrollToBottom();
+    expect(getAcceptButton()).toBeEnabled();
 
     const user = userEvent.setup();
-    await user.click(screen.getByRole('button', { name: /aceptar y continuar/i }));
+    await user.click(getAcceptButton());
 
     await waitFor(() => {
       expect(acceptTermsMock).toHaveBeenCalledTimes(1);
@@ -145,21 +145,11 @@ describe('AcceptTerms', () => {
     const toastError = vi.mocked(toast.error);
     acceptTermsMock.mockRejectedValue(new Error('Update failed'));
 
-    render(<AcceptTerms />);
-
-    await waitFor(() => {
-      expect(screen.getByText('Aceptar Términos y Condiciones')).toBeInTheDocument();
-    });
-
-    // Simulate scroll to bottom
-    intersectionCallback([{ isIntersecting: true }]);
-
-    await waitFor(() => {
-      expect(screen.getByRole('button', { name: /aceptar y continuar/i })).not.toBeDisabled();
-    });
+    await renderAndScrollToBottom();
+    expect(getAcceptButton()).toBeEnabled();
 
     const user = userEvent.setup();
-    await user.click(screen.getByRole('button', { name: /aceptar y continuar/i }));
+    await user.click(getAcceptButton());
 
     await waitFor(() => {
       expect(toastError).toHaveBeenCalledWith('Error al aceptar términos', expect.any(Object));
@@ -172,20 +162,11 @@ describe('AcceptTerms', () => {
   it('does not redirect home when the session refresh fails after accepting', async () => {
     refreshSessionMock.mockResolvedValue({ error: new Error('refresh failed') });
 
-    render(<AcceptTerms />);
-
-    await waitFor(() => {
-      expect(screen.getByText('Aceptar Términos y Condiciones')).toBeInTheDocument();
-    });
-
-    intersectionCallback([{ isIntersecting: true }]);
-
-    await waitFor(() => {
-      expect(screen.getByRole('button', { name: /aceptar y continuar/i })).not.toBeDisabled();
-    });
+    await renderAndScrollToBottom();
+    expect(getAcceptButton()).toBeEnabled();
 
     const user = userEvent.setup();
-    await user.click(screen.getByRole('button', { name: /aceptar y continuar/i }));
+    await user.click(getAcceptButton());
 
     await waitFor(() => {
       expect(refreshSessionMock).toHaveBeenCalledTimes(1);
