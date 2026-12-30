@@ -1,3 +1,4 @@
+import { REAL_ESTATE_REVIEWS } from '@/constants/query-keys.constant';
 import { useAuthMutation } from '@/shared/auth/useAuthMutation.hook';
 import { useQuery } from '@tanstack/react-query';
 import { reportRealEstateReviewAction } from '@/modules/moderation/presentation';
@@ -15,12 +16,13 @@ const hasUserReportedRealEstateReview = createHasUserReportedRealEstateReviewQue
 export const useReportRealEstateReview = () => {
   return useAuthMutation({
     mutationFn: reportRealEstateReviewAction,
+    invalidateQueryKeys: [[REAL_ESTATE_REVIEWS.hasUserReportedRealEstateReview]],
   });
 };
 
 export const useHasUserReportedRealEstateReview = (reviewId: string) => {
   return useQuery({
-    queryKey: ['has-user-reported-real-estate-review', reviewId],
+    queryKey: [REAL_ESTATE_REVIEWS.hasUserReportedRealEstateReview, reviewId],
     queryFn: () => hasUserReportedRealEstateReview({ reviewId }),
     enabled: !!reviewId,
     staleTime: 5 * 60 * 1000,

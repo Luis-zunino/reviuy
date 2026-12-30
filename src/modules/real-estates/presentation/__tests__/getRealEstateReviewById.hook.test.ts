@@ -32,7 +32,7 @@ describe('useGetRealEstateReviewById', () => {
 
     expect(mockUseQuery).toHaveBeenCalledWith(
       expect.objectContaining({
-        queryKey: [REAL_ESTATE_REVIEWS.getRealEstateReviewById],
+        queryKey: [REAL_ESTATE_REVIEWS.getRealEstateReviewById, 'review-123'],
         queryFn: expect.any(Function),
       })
     );
