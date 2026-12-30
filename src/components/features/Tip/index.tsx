@@ -1,9 +1,9 @@
 'use client';
 
-import { useTip } from './hooks';
 import { PageWithSidebar } from '@/components/common';
 import type { ContentBlock, ContentSection } from '@/types/article';
 import { PagesUrls } from '@/enums';
+import type { TipComponentProps } from './types';
 
 const renderContentBlock = (block: ContentBlock, index: number): React.ReactNode => {
   const key = `${block.type}-${index}`;
@@ -96,9 +96,7 @@ const renderContentSection = (section: ContentSection, sectionIndex: number) => 
   );
 };
 
-export const TipComponent = () => {
-  const { tip } = useTip();
-
+export const TipComponent = ({ tip }: TipComponentProps) => {
   return (
     <PageWithSidebar
       title={tip?.title ?? ''}

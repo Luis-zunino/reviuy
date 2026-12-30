@@ -1,15 +1,11 @@
 // @vitest-environment jsdom
 import { render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { ContentType, TipType, type Tip } from '@/types/article';
 import { TipComponent } from '../index';
 
-const { useTipMock, pageWithSidebarMock } = vi.hoisted(() => ({
-  useTipMock: vi.fn(),
+const { pageWithSidebarMock } = vi.hoisted(() => ({
   pageWithSidebarMock: vi.fn(),
-}));
-
-vi.mock('../hooks', () => ({
-  useTip: useTipMock,
 }));
 
 vi.mock('@/components/common', () => ({
@@ -28,19 +24,22 @@ describe('TipComponent', () => {
   });
 
   it('renderiza contenido rich cuando tip existe', () => {
-    useTipMock.mockReturnValue({
-      tip: {
-        title: 'Consejo de seguridad',
-        content: [
-          [
-            { type: 'h2', text: 'Protege tu contrato' },
-            { type: 'p', text: 'Lee cada clausula antes de firmar.' },
-          ],
+    const tip: Tip = {
+      id: 'tip-1',
+      title: 'Consejo de seguridad',
+      excerpt: 'Extracto',
+      category: TipType.SECURITY,
+      date: 'Nov 25, 2024',
+      readTime: '5 min',
+      content: [
+        [
+          { type: ContentType.H2, text: 'Protege tu contrato' },
+          { type: ContentType.P, text: 'Lee cada clausula antes de firmar.' },
         ],
-      },
-    });
+      ],
+    };
 
-    render(<TipComponent />);
+    render(<TipComponent tip={tip} />);
 
     expect(screen.getByText('Protege tu contrato')).toBeInTheDocument();
     expect(screen.getByText('Lee cada clausula antes de firmar.')).toBeInTheDocument();
@@ -50,8 +49,6 @@ describe('TipComponent', () => {
   });
 
   it('marca error cuando no hay tip', () => {
-    useTipMock.mockReturnValue({ tip: undefined });
-
     render(<TipComponent />);
 
     expect(pageWithSidebarMock).toHaveBeenCalledWith(expect.objectContaining({ isError: true }));
