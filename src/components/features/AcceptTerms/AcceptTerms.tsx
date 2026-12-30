@@ -8,6 +8,7 @@ import { LEGAL_TERMS_TEXT, LEGAL_TERMS_SECTIONS } from '@/constants/legal-terms.
 import { toast } from 'sonner';
 import { Loader } from '@/components/common/Loaders';
 import { hasAcceptedCurrentTerms } from '@/shared/auth/terms.util';
+import { callAction } from '@/shared/actions/call-action.util';
 import { acceptTermsAction } from '@/modules/profiles/presentation';
 
 export const AcceptTerms = () => {
@@ -77,7 +78,7 @@ export const AcceptTerms = () => {
       // (acceptTermsAction): firmar en user_metadata desde el cliente permite
       // auto-aceptar por consola, y user_metadata se sigue aceptando solo como
       // fallback legacy en hasAcceptedCurrentTerms.
-      await acceptTermsAction();
+      await callAction(acceptTermsAction);
 
       // El JWT no se reemite solo: sin refrescar, el middleware (que lee los
       // claims con app_metadata) volvería a pedir aceptar.

@@ -6,6 +6,11 @@ import { toast } from 'sonner';
 import { formLoginSchema, type FormLoginSchema } from './types';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { signInWithEmailServer, signInWithGoogleServer } from '@/shared/auth/auth-server-actions';
+import { callAction } from '@/shared/actions/call-action.util';
+import { ErrorCodes, isAppError } from '@/lib/errors';
+
+const GOOGLE_ERROR_MESSAGE = 'Hubo un problema al iniciar sesión con Google. Inténtalo de nuevo.';
+const EMAIL_ERROR_MESSAGE = 'Hubo un problema al enviar el enlace de acceso. Intentalo de nuevo.';
 
 export const useLogin = () => {
   const {
@@ -29,13 +34,10 @@ export const useLogin = () => {
     setLoading(true);
 
     try {
-      const { url } = await signInWithGoogleServer();
+      const { url } = await callAction(signInWithGoogleServer, GOOGLE_ERROR_MESSAGE);
       globalThis.location.href = url;
     } catch (error: unknown) {
-      const errorMessage =
-        error instanceof Error
-          ? error.message
-          : 'Hubo un problema al iniciar sesión con Google. Inténtalo de nuevo.';
+      const errorMessage = error instanceof Error ? error.message : GOOGLE_ERROR_MESSAGE;
       toast.error('Error al iniciar sesión', {
         description: errorMessage,
         duration: 4000,
@@ -52,7 +54,7 @@ export const useLogin = () => {
     setLoading(true);
 
     try {
-      await signInWithEmailServer(data.email);
+      await callAction(() => signInWithEmailServer(data.email), EMAIL_ERROR_MESSAGE);
 
       toast.success('¡Revisá tu correo!', {
         description: 'Te enviamos un enlace mágico. Hacé click en el enlace para iniciar sesión.',
@@ -61,17 +63,13 @@ export const useLogin = () => {
 
       reset();
     } catch (error: unknown) {
-      const isRateLimit =
-        error instanceof Error &&
-        ('status' in error
-          ? (error as Record<string, unknown>).status === 429
-          : /rate\s*limit/i.test(error.message));
+      const isRateLimit = isAppError(error) && error.code === ErrorCodes.RATE_LIMIT;
 
       const errorMessage = isRateLimit
         ? 'Esperá un par de minutos antes de pedir otro enlace. Revisá también tu carpeta de spam.'
         : error instanceof Error
           ? error.message
-          : 'Hubo un problema al enviar el enlace de acceso. Intentalo de nuevo.';
+          : EMAIL_ERROR_MESSAGE;
 
       toast.error('Error al enviar el enlace', {
         description: errorMessage,

@@ -34,13 +34,14 @@ export const useCreateRealEstateReview = () => {
         real_estate_id: realEstateId,
       },
       {
-        onSuccess: () => {
+        onSuccess: ({ success, message }) => {
+          if (!success) {
+            toast.error(message || 'Error al crear la reseña');
+            return;
+          }
+
           toast.success('Reseña creada');
           router.push(`${PagesUrls.REAL_ESTATE}${realEstateId}`);
-        },
-        onError: (error) => {
-          toast.error('Error al crear la reseña');
-          throw new Error(error.message);
         },
       }
     );

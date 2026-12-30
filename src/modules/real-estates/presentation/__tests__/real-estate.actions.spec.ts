@@ -45,7 +45,7 @@ describe('createRealEstateAction', () => {
     expect(useCase).toHaveBeenCalledWith(input);
   });
 
-  it('throws UNAUTHORIZED when no user', async () => {
+  it('returns UNAUTHORIZED when no user', async () => {
     (createServerActionDeps as unknown as ReturnType<typeof vi.fn>).mockResolvedValue(
       mockDeps({
         supabase: {
@@ -54,7 +54,9 @@ describe('createRealEstateAction', () => {
       })
     );
 
-    await expect(createRealEstateAction({} as any)).rejects.toThrow('Debés iniciar sesión.');
+    await expect(createRealEstateAction({} as any)).resolves.toMatchObject({
+      actionError: { message: 'Debés iniciar sesión.' },
+    });
     expect(mockCreateUseCase).not.toHaveBeenCalled();
   });
 

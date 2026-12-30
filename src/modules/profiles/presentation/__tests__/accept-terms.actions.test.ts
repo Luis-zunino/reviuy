@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+import { createError } from '@/lib/errors';
 
 vi.mock('server-only', () => ({}));
 
@@ -9,9 +10,7 @@ vi.mock('@/modules/profiles/application', () => ({
     return async () => {
       const userId = await getCurrentUserId();
       if (!userId) {
-        const err: any = new Error('No autenticado');
-        err.code = 'UNAUTHORIZED';
-        throw err;
+        throw createError('UNAUTHORIZED', 'No autenticado');
       }
       return { success: true };
     };
@@ -44,7 +43,7 @@ describe('acceptTermsAction', () => {
     await expect(acceptTermsAction()).resolves.toEqual({ success: true });
   });
 
-  it('throws UNAUTHORIZED when no user returned from auth', async () => {
+  it('returns UNAUTHORIZED when no user returned from auth', async () => {
     mockCreateSupabaseServerClient.mockResolvedValue({
       auth: {
         getUser: vi.fn().mockResolvedValue({ data: { user: null }, error: new Error('No user') }),
@@ -53,6 +52,8 @@ describe('acceptTermsAction', () => {
 
     const { acceptTermsAction } = await import('../accept-terms.actions');
 
-    await expect(acceptTermsAction()).rejects.toMatchObject({ code: 'UNAUTHORIZED' });
+    await expect(acceptTermsAction()).resolves.toMatchObject({
+      actionError: { code: 'UNAUTHORIZED' },
+    });
   });
 });

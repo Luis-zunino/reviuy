@@ -33,13 +33,14 @@ export const useUpdateRealEstateReview = () => {
         id: reviewId,
       },
       {
-        onSuccess: () => {
+        onSuccess: ({ success, message }) => {
+          if (!success) {
+            toast.error(message || 'Error al actualizar la reseña');
+            return;
+          }
+
           toast.success('Reseña actualizada');
           router.back();
-        },
-        onError: (error) => {
-          toast.error('Error al actualizar la reseña');
-          throw new Error(error.message);
         },
       }
     );

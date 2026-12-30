@@ -1,16 +1,16 @@
 'use server';
 
+import { withActionErrors } from '@/shared/actions/with-action-errors.util';
 import {
   createReportReviewUseCase,
   createReportRealEstateUseCase,
   createReportRealEstateReviewUseCase,
 } from '../application';
 import { ResendReportNotifier, SupabaseModerationCommandRepository } from '../infrastructure';
-import type { ReportActionResponse } from '../domain';
 import { createServerActionDeps } from '@/shared/auth/create-server-action-deps.util';
 import { createError } from '@/lib/errors';
 
-export async function reportReviewAction(input: unknown): Promise<ReportActionResponse> {
+export const reportReviewAction = withActionErrors(async (input: unknown) => {
   const { supabase, getCurrentUserId, rateLimit } = await createServerActionDeps();
 
   const {
@@ -26,9 +26,9 @@ export async function reportReviewAction(input: unknown): Promise<ReportActionRe
   });
 
   return reportReviewUseCase(input);
-}
+});
 
-export async function reportRealEstateAction(input: unknown): Promise<ReportActionResponse> {
+export const reportRealEstateAction = withActionErrors(async (input: unknown) => {
   const { supabase, getCurrentUserId, rateLimit } = await createServerActionDeps();
 
   const {
@@ -44,9 +44,9 @@ export async function reportRealEstateAction(input: unknown): Promise<ReportActi
   });
 
   return reportRealEstateUseCase(input);
-}
+});
 
-export async function reportRealEstateReviewAction(input: unknown): Promise<ReportActionResponse> {
+export const reportRealEstateReviewAction = withActionErrors(async (input: unknown) => {
   const { supabase, getCurrentUserId, rateLimit } = await createServerActionDeps();
 
   const {
@@ -62,4 +62,4 @@ export async function reportRealEstateReviewAction(input: unknown): Promise<Repo
   });
 
   return reportRealEstateReviewUseCase(input);
-}
+});

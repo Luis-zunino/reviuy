@@ -84,7 +84,7 @@ describe('uploadReviewImageAction', () => {
     });
   });
 
-  it('throws UNAUTHORIZED when no user', async () => {
+  it('returns UNAUTHORIZED when no user', async () => {
     (createServerActionDeps as unknown as ReturnType<typeof vi.fn>).mockResolvedValue(
       mockDeps({
         supabase: {
@@ -96,45 +96,45 @@ describe('uploadReviewImageAction', () => {
     const formData = new FormData();
     formData.append('file', createMockFile());
 
-    await expect(uploadReviewImageAction('review-1', formData)).rejects.toThrow(
-      'Debés iniciar sesión para subir imágenes.'
-    );
+    await expect(uploadReviewImageAction('review-1', formData)).resolves.toMatchObject({
+      actionError: { message: 'Debés iniciar sesión para subir imágenes.' },
+    });
     expect(mockUpload).not.toHaveBeenCalled();
   });
 
-  it('throws INVALID_INPUT when no file in form data', async () => {
+  it('returns INVALID_INPUT when no file in form data', async () => {
     const formData = new FormData();
 
-    await expect(uploadReviewImageAction('review-1', formData)).rejects.toThrow(
-      'No se recibió ningún archivo.'
-    );
+    await expect(uploadReviewImageAction('review-1', formData)).resolves.toMatchObject({
+      actionError: { message: 'No se recibió ningún archivo.' },
+    });
     expect(mockUpload).not.toHaveBeenCalled();
   });
 
-  it('throws INVALID_INPUT when file type is not allowed', async () => {
+  it('returns INVALID_INPUT when file type is not allowed', async () => {
     const file = createMockFile({ type: 'image/gif' });
     const formData = new FormData();
     formData.append('file', file);
 
-    await expect(uploadReviewImageAction('review-1', formData)).rejects.toThrow(
-      'Solo se permiten imágenes JPG, PNG o WebP.'
-    );
+    await expect(uploadReviewImageAction('review-1', formData)).resolves.toMatchObject({
+      actionError: { message: 'Solo se permiten imágenes JPG, PNG o WebP.' },
+    });
     expect(mockUpload).not.toHaveBeenCalled();
   });
 
-  it('throws INVALID_INPUT when file exceeds max input size', async () => {
+  it('returns INVALID_INPUT when file exceeds max input size', async () => {
     const hugeBuffer = new ArrayBuffer(20 * 1024 * 1024);
     const file = new File([hugeBuffer], 'large.jpg', { type: 'image/jpeg' });
     const formData = new FormData();
     formData.append('file', file);
 
-    await expect(uploadReviewImageAction('review-1', formData)).rejects.toThrow(
-      'La imagen es demasiado pesada.'
-    );
+    await expect(uploadReviewImageAction('review-1', formData)).resolves.toMatchObject({
+      actionError: { message: 'La imagen es demasiado pesada.' },
+    });
     expect(mockUpload).not.toHaveBeenCalled();
   });
 
-  it('throws INVALID_INPUT when processed image exceeds max output size', async () => {
+  it('returns INVALID_INPUT when processed image exceeds max output size', async () => {
     mockProcessImageForUpload.mockResolvedValue({
       buffer: Buffer.alloc(10 * 1024 * 1024),
       filename: 'photo.webp',
@@ -145,9 +145,9 @@ describe('uploadReviewImageAction', () => {
     const formData = new FormData();
     formData.append('file', file);
 
-    await expect(uploadReviewImageAction('review-1', formData)).rejects.toThrow(
-      'La imagen optimizada sigue siendo muy pesada.'
-    );
+    await expect(uploadReviewImageAction('review-1', formData)).resolves.toMatchObject({
+      actionError: { message: expect.stringContaining('sigue siendo muy pesada') },
+    });
     expect(mockUpload).not.toHaveBeenCalled();
   });
 
@@ -226,7 +226,7 @@ describe('deleteReviewImageAction', () => {
     expect(mockDelete).toHaveBeenCalledWith({ imageId: 'image-1', reviewId: 'review-1' });
   });
 
-  it('throws UNAUTHORIZED when no user', async () => {
+  it('returns UNAUTHORIZED when no user', async () => {
     (createServerActionDeps as unknown as ReturnType<typeof vi.fn>).mockResolvedValue(
       mockDeps({
         supabase: {
@@ -235,9 +235,9 @@ describe('deleteReviewImageAction', () => {
       })
     );
 
-    await expect(deleteReviewImageAction('image-1', 'review-1')).rejects.toThrow(
-      'Debés iniciar sesión para eliminar imágenes.'
-    );
+    await expect(deleteReviewImageAction('image-1', 'review-1')).resolves.toMatchObject({
+      actionError: { message: 'Debés iniciar sesión para eliminar imágenes.' },
+    });
     expect(mockDelete).not.toHaveBeenCalled();
   });
 });

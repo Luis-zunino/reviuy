@@ -71,7 +71,7 @@ describe('voteReviewAction', () => {
     expect(mockRevalidatePath).not.toHaveBeenCalled();
   });
 
-  it('throws UNAUTHORIZED when no user', async () => {
+  it('returns UNAUTHORIZED when no user', async () => {
     (createServerActionDeps as unknown as ReturnType<typeof vi.fn>).mockResolvedValue(
       mockDeps({
         supabase: {
@@ -80,9 +80,9 @@ describe('voteReviewAction', () => {
       })
     );
 
-    await expect(voteReviewAction('review-1', VoteType.LIKE)).rejects.toThrow(
-      'Debés iniciar sesión.'
-    );
+    await expect(voteReviewAction('review-1', VoteType.LIKE)).resolves.toMatchObject({
+      actionError: { message: 'Debés iniciar sesión.' },
+    });
     expect(mockVoteUseCase).not.toHaveBeenCalled();
   });
 
@@ -110,7 +110,7 @@ describe('toggleFavoriteReviewAction', () => {
     expect(useCase).toHaveBeenCalledWith({ reviewId: 'review-1' });
   });
 
-  it('throws UNAUTHORIZED when no user', async () => {
+  it('returns UNAUTHORIZED when no user', async () => {
     (createServerActionDeps as unknown as ReturnType<typeof vi.fn>).mockResolvedValue(
       mockDeps({
         supabase: {
@@ -119,7 +119,9 @@ describe('toggleFavoriteReviewAction', () => {
       })
     );
 
-    await expect(toggleFavoriteReviewAction('review-1')).rejects.toThrow('Debés iniciar sesión.');
+    await expect(toggleFavoriteReviewAction('review-1')).resolves.toMatchObject({
+      actionError: { message: 'Debés iniciar sesión.' },
+    });
     expect(mockToggleFavoriteUseCase).not.toHaveBeenCalled();
   });
 

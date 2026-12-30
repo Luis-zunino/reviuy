@@ -1,6 +1,5 @@
 import { useVoteRealEstate } from '@/modules/real-estates/presentation';
 import { VoteType } from '@/types/vote-type';
-import { toast } from 'sonner';
 
 export interface UseRealEstateVoteButtonsOptions {
   realEstateId: string;
@@ -16,9 +15,7 @@ export const useRealEstateVoteButtons = (props: UseRealEstateVoteButtonsOptions)
       await mutateAsync({ realEstateId, voteType });
       await refetchRealEstate();
     } catch {
-      toast.error('Error inesperado', {
-        description: 'No se pudo actualizar la inmobiliaria. Inténtalo de nuevo.',
-      });
+      // useAuthMutation ya mostró el motivo.
     }
   };
 

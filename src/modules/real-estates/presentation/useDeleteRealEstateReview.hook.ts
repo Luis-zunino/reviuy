@@ -4,11 +4,7 @@ import { deleteRealEstateReviewAction } from '@/modules/real-estates/presentatio
 import { useAuthMutation } from '@/shared/auth/useAuthMutation.hook';
 
 export const useDeleteRealEstateReview = () => {
-  return useAuthMutation<
-    Awaited<ReturnType<typeof deleteRealEstateReviewAction>>,
-    Error,
-    { reviewId: string }
-  >({
+  return useAuthMutation({
     mutationFn: ({ reviewId }: { reviewId: string }) => deleteRealEstateReviewAction(reviewId),
   });
 };

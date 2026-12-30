@@ -206,7 +206,7 @@ export class SupabasePropertyReviewCommandRepository implements PropertyReviewCo
     }
 
     if (!updateResult?.success) {
-      throw createError('DATABASE_ERROR', updateResult?.error ?? 'Error al actualizar la reseña');
+      throw createError('VALIDATION_ERROR', updateResult?.error ?? 'Error al actualizar la reseña');
     }
 
     // Los rooms se reemplazan atómicamente dentro de update_review vía p_review_rooms

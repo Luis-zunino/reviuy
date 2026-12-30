@@ -263,13 +263,8 @@ export const useCreateOrUpdateReviewForm = (props: UseCreateOrUpdateReviewFormPr
 
       isSaved = await handleCreateReview(data, selectedImages, loadingToast);
     } catch {
+      // useAuthMutation ya mostró el motivo.
       toast.dismiss(loadingToast);
-
-      toast.error('Error inesperado', {
-        description: isUpdate
-          ? 'No se pudo actualizar la reseña. Inténtalo de nuevo.'
-          : 'No se pudo crear la reseña. Inténtalo de nuevo.',
-      });
     } finally {
       // Si se guardó, sigue bloqueado hasta que la navegación desmonte el formulario.
       if (!isSaved) {

@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+import { createError } from '@/lib/errors';
 
 vi.mock('server-only', () => ({}));
 
@@ -9,14 +10,10 @@ vi.mock('@/modules/profiles/application', () => ({
     return async ({ lastSignInAt }: any) => {
       const userId = await getCurrentUserId();
       if (!userId) {
-        const err: any = new Error('No autenticado');
-        err.code = 'UNAUTHORIZED';
-        throw err;
+        throw createError('UNAUTHORIZED', 'No autenticado');
       }
       if (!lastSignInAt) {
-        const err: any = new Error('Sesión no válida');
-        err.code = 'UNAUTHORIZED';
-        throw err;
+        throw createError('UNAUTHORIZED', 'Sesión no válida');
       }
       return { success: true };
     };
@@ -32,14 +29,6 @@ vi.mock('@/lib/redis', () => ({
   withRateLimit: vi.fn(),
   RateLimitType: { SENSITIVE: 'sensitive' },
 }));
-vi.mock('@/lib/errors', () => ({
-  createError: vi.fn((code, message) => {
-    const err: any = new Error(message);
-    err.code = code;
-    return err;
-  }),
-}));
-
 describe('deleteAccountAction', () => {
   it('returns the success result from the use case', async () => {
     mockCreateSupabaseServerClient.mockResolvedValue({
@@ -58,7 +47,7 @@ describe('deleteAccountAction', () => {
     expect(result).toEqual({ success: true });
   });
 
-  it('throws UNAUTHORIZED when no user returned from auth', async () => {
+  it('returns UNAUTHORIZED when no user returned from auth', async () => {
     mockCreateSupabaseServerClient.mockResolvedValue({
       auth: {
         getUser: vi.fn().mockResolvedValue({ data: { user: null }, error: new Error('No user') }),
@@ -67,8 +56,10 @@ describe('deleteAccountAction', () => {
 
     const { deleteAccountAction } = await import('../delete-account.actions');
 
-    await expect(deleteAccountAction()).rejects.toMatchObject({
-      code: 'UNAUTHORIZED',
+    await expect(deleteAccountAction()).resolves.toMatchObject({
+      actionError: {
+        code: 'UNAUTHORIZED',
+      },
     });
   });
 });

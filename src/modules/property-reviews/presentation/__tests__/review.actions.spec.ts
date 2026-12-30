@@ -51,7 +51,7 @@ describe('createReviewAction', () => {
     expect(useCase).toHaveBeenCalledWith(input);
   });
 
-  it('throws UNAUTHORIZED when no user', async () => {
+  it('returns UNAUTHORIZED when no user', async () => {
     (createServerActionDeps as unknown as ReturnType<typeof vi.fn>).mockResolvedValue(
       mockDeps({
         supabase: {
@@ -60,7 +60,9 @@ describe('createReviewAction', () => {
       })
     );
 
-    await expect(createReviewAction({} as any)).rejects.toThrow('Debés iniciar sesión.');
+    await expect(createReviewAction({} as any)).resolves.toMatchObject({
+      actionError: { message: 'Debés iniciar sesión.' },
+    });
     expect(mockCreateUseCase).not.toHaveBeenCalled();
   });
 
@@ -92,7 +94,7 @@ describe('updateReviewAction', () => {
     expect(useCase).toHaveBeenCalledWith({ reviewId: 'review-1', title: 'Updated title' });
   });
 
-  it('throws UNAUTHORIZED when no user', async () => {
+  it('returns UNAUTHORIZED when no user', async () => {
     (createServerActionDeps as unknown as ReturnType<typeof vi.fn>).mockResolvedValue(
       mockDeps({
         supabase: {
@@ -101,7 +103,9 @@ describe('updateReviewAction', () => {
       })
     );
 
-    await expect(updateReviewAction('review-1', {})).rejects.toThrow('Debés iniciar sesión.');
+    await expect(updateReviewAction('review-1', {})).resolves.toMatchObject({
+      actionError: { message: 'Debés iniciar sesión.' },
+    });
     expect(mockUpdateUseCase).not.toHaveBeenCalled();
   });
 
@@ -129,7 +133,7 @@ describe('deleteReviewAction', () => {
     expect(useCase).toHaveBeenCalledWith({ reviewId: 'review-1' });
   });
 
-  it('throws UNAUTHORIZED when no user', async () => {
+  it('returns UNAUTHORIZED when no user', async () => {
     (createServerActionDeps as unknown as ReturnType<typeof vi.fn>).mockResolvedValue(
       mockDeps({
         supabase: {
@@ -138,7 +142,9 @@ describe('deleteReviewAction', () => {
       })
     );
 
-    await expect(deleteReviewAction('review-1')).rejects.toThrow('Debés iniciar sesión.');
+    await expect(deleteReviewAction('review-1')).resolves.toMatchObject({
+      actionError: { message: 'Debés iniciar sesión.' },
+    });
     expect(mockDeleteUseCase).not.toHaveBeenCalled();
   });
 

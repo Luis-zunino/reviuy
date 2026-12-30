@@ -1,5 +1,6 @@
 'use server';
 
+import { withActionErrors } from '@/shared/actions/with-action-errors.util';
 import { revalidatePath } from 'next/cache';
 import { VoteType } from '@/types/vote-type';
 import {
@@ -10,28 +11,30 @@ import { SupabasePropertyReviewCommandRepository } from '../infrastructure/repos
 import { createServerActionDeps } from '@/shared/auth/create-server-action-deps.util';
 import { createError } from '@/lib/errors';
 
-export async function voteReviewAction(reviewId: string, voteType: VoteType, path?: string) {
-  const { supabase, getCurrentUserId, rateLimit } = await createServerActionDeps();
+export const voteReviewAction = withActionErrors(
+  async (reviewId: string, voteType: VoteType, path?: string) => {
+    const { supabase, getCurrentUserId, rateLimit } = await createServerActionDeps();
 
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) throw createError('UNAUTHORIZED', 'Debés iniciar sesión.');
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
+    if (!user) throw createError('UNAUTHORIZED', 'Debés iniciar sesión.');
 
-  const votePropertyReviewUseCase = createVotePropertyReviewUseCase({
-    getCurrentUserId,
-    rateLimit,
-    propertyReviewCommandRepository: new SupabasePropertyReviewCommandRepository(supabase),
-  });
+    const votePropertyReviewUseCase = createVotePropertyReviewUseCase({
+      getCurrentUserId,
+      rateLimit,
+      propertyReviewCommandRepository: new SupabasePropertyReviewCommandRepository(supabase),
+    });
 
-  const result = await votePropertyReviewUseCase({ reviewId, voteType });
+    const result = await votePropertyReviewUseCase({ reviewId, voteType });
 
-  if (path) revalidatePath(path);
+    if (path) revalidatePath(path);
 
-  return result;
-}
+    return result;
+  }
+);
 
-export async function toggleFavoriteReviewAction(reviewId: string) {
+export const toggleFavoriteReviewAction = withActionErrors(async (reviewId: string) => {
   const { supabase, getCurrentUserId, rateLimit } = await createServerActionDeps();
 
   const {
@@ -46,4 +49,4 @@ export async function toggleFavoriteReviewAction(reviewId: string) {
   });
 
   return toggleFavoritePropertyReviewUseCase({ reviewId });
-}
+});

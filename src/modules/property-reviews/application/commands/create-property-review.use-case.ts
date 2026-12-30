@@ -40,10 +40,7 @@ export const createCreatePropertyReviewUseCase = (
     } catch (error) {
       if (error instanceof ZodError) {
         const firstError = error.issues[0];
-        throw createError(
-          'VALIDATION_ERROR',
-          `${firstError.path.join('.')}: ${firstError.message}`
-        );
+        throw createError('VALIDATION_ERROR', firstError.message);
       }
 
       throw error;

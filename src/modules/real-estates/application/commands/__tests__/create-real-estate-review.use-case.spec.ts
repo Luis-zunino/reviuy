@@ -74,7 +74,7 @@ describe('createCreateRealEstateReviewUseCase', () => {
         description: 'Very professional',
         rating: 4,
       })
-    ).rejects.toThrow('real_estate_id:');
+    ).rejects.toMatchObject({ code: 'VALIDATION_ERROR' });
 
     expect(createReview).not.toHaveBeenCalled();
   });

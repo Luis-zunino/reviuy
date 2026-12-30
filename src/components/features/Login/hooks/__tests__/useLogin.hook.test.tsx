@@ -83,7 +83,10 @@ describe('useLogin', () => {
 
       expect(toastErrorMock).toHaveBeenCalledWith(
         'Error al iniciar sesión',
-        expect.objectContaining({ description: 'Google auth failed', duration: 4000 })
+        expect.objectContaining({
+          description: 'Hubo un problema al iniciar sesión con Google. Inténtalo de nuevo.',
+          duration: 4000,
+        })
       );
     });
 
@@ -132,14 +135,17 @@ describe('useLogin', () => {
 
       expect(toastErrorMock).toHaveBeenCalledWith(
         'Error al enviar el enlace',
-        expect.objectContaining({ description: 'Service unavailable', duration: 5000 })
+        expect.objectContaining({
+          description: 'Hubo un problema al enviar el enlace de acceso. Intentalo de nuevo.',
+          duration: 5000,
+        })
       );
     });
 
-    it('shows rate-limit toast when error has status 429', async () => {
-      const rateLimitError = new Error('Too many requests') as Error & { status?: number };
-      rateLimitError.status = 429;
-      signInWithEmailServerMock.mockRejectedValue(rateLimitError);
+    it('shows rate-limit toast when the action returns RATE_LIMIT', async () => {
+      signInWithEmailServerMock.mockResolvedValue({
+        actionError: { code: 'RATE_LIMIT', message: 'Has excedido el límite' },
+      });
 
       await submitEmail('user@test.com');
 
@@ -152,16 +158,17 @@ describe('useLogin', () => {
       );
     });
 
-    it('shows rate-limit toast when error message matches rate limit pattern', async () => {
-      signInWithEmailServerMock.mockRejectedValue(new Error('rate limit exceeded'));
+    it('shows the message returned by the action', async () => {
+      signInWithEmailServerMock.mockResolvedValue({
+        actionError: { code: 'INVALID_INPUT', message: 'El formato del email es inválido' },
+      });
 
       await submitEmail('user@test.com');
 
       expect(toastErrorMock).toHaveBeenCalledWith(
         'Error al enviar el enlace',
         expect.objectContaining({
-          description:
-            'Esperá un par de minutos antes de pedir otro enlace. Revisá también tu carpeta de spam.',
+          description: 'El formato del email es inválido',
         })
       );
     });

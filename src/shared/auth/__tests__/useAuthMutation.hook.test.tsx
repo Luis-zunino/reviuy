@@ -118,7 +118,9 @@ describe('useAuthMutation', () => {
       { wrapper: createWrapper() }
     );
 
-    await expect(result.current.mutateAsync('test')).rejects.toThrow('original error');
+    await expect(result.current.mutateAsync('test')).rejects.toThrow(
+      'Ha ocurrido un error inesperado'
+    );
   });
 
   it('shows toast with errorToastMessage as function', async () => {
@@ -135,7 +137,9 @@ describe('useAuthMutation', () => {
       { wrapper: createWrapper() }
     );
 
-    await expect(result.current.mutateAsync('test')).rejects.toThrow('db error');
+    await expect(result.current.mutateAsync('test')).rejects.toThrow(
+      'Ha ocurrido un error inesperado'
+    );
   });
 
   it('shows toast with errorToastMessage as string', async () => {
@@ -152,7 +156,9 @@ describe('useAuthMutation', () => {
       { wrapper: createWrapper() }
     );
 
-    await expect(result.current.mutateAsync('test')).rejects.toThrow('db error');
+    await expect(result.current.mutateAsync('test')).rejects.toThrow(
+      'Ha ocurrido un error inesperado'
+    );
   });
 
   it('falls back to UNKNOWN_ERROR when error has no message', async () => {
@@ -168,7 +174,26 @@ describe('useAuthMutation', () => {
       { wrapper: createWrapper() }
     );
 
-    await expect(result.current.mutateAsync('test')).rejects.toThrow('');
+    await expect(result.current.mutateAsync('test')).rejects.toThrow(
+      'Ha ocurrido un error inesperado'
+    );
+  });
+
+  it('rejects with the message returned by the server action', async () => {
+    const mutationFn = vi.fn().mockResolvedValue({
+      actionError: { code: 'VALIDATION_ERROR', message: 'Ya reseñaste esto' },
+    });
+
+    const { useAuthMutation } = await import('../useAuthMutation.hook');
+
+    const { result } = renderHook(() => useAuthMutation({ mutationFn }), {
+      wrapper: createWrapper(),
+    });
+
+    await expect(result.current.mutateAsync('test')).rejects.toMatchObject({
+      code: 'VALIDATION_ERROR',
+      message: 'Ya reseñaste esto',
+    });
   });
 
   it('suppresses toast for NEXT_REDIRECT errors', async () => {

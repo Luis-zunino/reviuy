@@ -35,12 +35,6 @@ export const useCreateRealEstateModal = (props: UseCreateRealEstateModalProps) =
         reset();
         onOpenChange(false);
       },
-      onError: (error) => {
-        toast.error(error.name, {
-          description: error.message,
-        });
-        return;
-      },
     });
 
     if (!newRealEstate) toast.success('Inmobiliaria creada');

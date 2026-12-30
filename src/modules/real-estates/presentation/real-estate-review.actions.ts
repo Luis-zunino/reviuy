@@ -1,5 +1,6 @@
 'use server';
 
+import { withActionErrors } from '@/shared/actions/with-action-errors.util';
 import {
   createCreateRealEstateReviewUseCase,
   createUpdateRealEstateReviewUseCase,
@@ -9,7 +10,7 @@ import { SupabaseRealEstateCommandRepository } from '../infrastructure';
 import { createServerActionDeps } from '@/shared/auth/create-server-action-deps.util';
 import { createError } from '@/lib/errors';
 
-export async function createRealEstateReviewAction(input: unknown) {
+export const createRealEstateReviewAction = withActionErrors(async (input: unknown) => {
   const { supabase, getCurrentUserId, rateLimit } = await createServerActionDeps();
 
   const {
@@ -24,29 +25,31 @@ export async function createRealEstateReviewAction(input: unknown) {
   });
 
   return createRealEstateReviewUseCase(input);
-}
+});
 
-export async function updateRealEstateReviewAction(reviewId: string, updateData: unknown) {
-  const { supabase, getCurrentUserId, rateLimit } = await createServerActionDeps();
+export const updateRealEstateReviewAction = withActionErrors(
+  async (reviewId: string, updateData: unknown) => {
+    const { supabase, getCurrentUserId, rateLimit } = await createServerActionDeps();
 
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) throw createError('UNAUTHORIZED', 'Debés iniciar sesión.');
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
+    if (!user) throw createError('UNAUTHORIZED', 'Debés iniciar sesión.');
 
-  const updateRealEstateReviewUseCase = createUpdateRealEstateReviewUseCase({
-    getCurrentUserId,
-    rateLimit,
-    repository: new SupabaseRealEstateCommandRepository(supabase),
-  });
+    const updateRealEstateReviewUseCase = createUpdateRealEstateReviewUseCase({
+      getCurrentUserId,
+      rateLimit,
+      repository: new SupabaseRealEstateCommandRepository(supabase),
+    });
 
-  return updateRealEstateReviewUseCase({
-    reviewId,
-    ...(updateData as Record<string, unknown>),
-  });
-}
+    return updateRealEstateReviewUseCase({
+      reviewId,
+      ...(updateData as Record<string, unknown>),
+    });
+  }
+);
 
-export async function deleteRealEstateReviewAction(reviewId: string) {
+export const deleteRealEstateReviewAction = withActionErrors(async (reviewId: string) => {
   const { supabase, getCurrentUserId, rateLimit } = await createServerActionDeps();
 
   const {
@@ -61,4 +64,4 @@ export async function deleteRealEstateReviewAction(reviewId: string) {
   });
 
   return deleteRealEstateReviewUseCase({ reviewId });
-}
+});

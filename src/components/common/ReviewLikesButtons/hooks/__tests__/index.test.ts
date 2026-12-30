@@ -110,9 +110,10 @@ describe('useReviewLikesButtons', () => {
     });
 
     it('debe mostrar un toast de advertencia cuando la Server Action falla', async () => {
-      const mockError = new Error('Error de conexión');
       vi.mocked(useGetReviewVote).mockReturnValue({ data: null, refetch: mockRefetch } as any);
-      vi.mocked(voteReviewAction).mockRejectedValue(mockError);
+      vi.mocked(voteReviewAction).mockResolvedValue({
+        actionError: { code: 'VALIDATION_ERROR', message: 'No puedes votar tu propia reseña' },
+      });
 
       const { result } = renderHook(() => useReviewLikesButtons({ id: mockReviewId }));
 
@@ -120,7 +121,7 @@ describe('useReviewLikesButtons', () => {
         await result.current.addVote(VoteType.DISLIKE);
       });
 
-      expect(toast.warning).toHaveBeenCalledWith('Error de conexión');
+      expect(toast.warning).toHaveBeenCalledWith('No puedes votar tu propia reseña');
     });
   });
 });

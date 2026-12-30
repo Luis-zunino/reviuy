@@ -39,14 +39,6 @@ vi.mock('@/modules/moderation/infrastructure', () => ({
   ResendReportNotifier: vi.fn(),
 }));
 
-vi.mock('@/lib/errors', () => ({
-  createError: vi.fn((code: string, message: string) => {
-    const err: any = new Error(message);
-    err.code = code;
-    return err;
-  }),
-}));
-
 beforeEach(() => {
   vi.clearAllMocks();
   mockCreateServerActionDeps.mockResolvedValue({
@@ -70,7 +62,7 @@ describe('reportReviewAction', () => {
     expect(result).toEqual({ success: true, message: 'Reporte enviado' });
   });
 
-  it('throws UNAUTHORIZED when no user', async () => {
+  it('returns UNAUTHORIZED when no user', async () => {
     mockCreateServerActionDeps.mockResolvedValue({
       supabase: {
         auth: {
@@ -81,7 +73,9 @@ describe('reportReviewAction', () => {
       rateLimit: mockRateLimit,
     });
 
-    await expect(reportReviewAction({})).rejects.toMatchObject({ code: 'UNAUTHORIZED' });
+    await expect(reportReviewAction({})).resolves.toMatchObject({
+      actionError: { code: 'UNAUTHORIZED' },
+    });
   });
 
   it('propagates use case errors', async () => {
@@ -100,7 +94,7 @@ describe('reportRealEstateAction', () => {
     expect(result).toEqual({ success: true, message: 'Reporte enviado' });
   });
 
-  it('throws UNAUTHORIZED when no user', async () => {
+  it('returns UNAUTHORIZED when no user', async () => {
     mockCreateServerActionDeps.mockResolvedValue({
       supabase: {
         auth: {
@@ -111,7 +105,9 @@ describe('reportRealEstateAction', () => {
       rateLimit: mockRateLimit,
     });
 
-    await expect(reportRealEstateAction({})).rejects.toMatchObject({ code: 'UNAUTHORIZED' });
+    await expect(reportRealEstateAction({})).resolves.toMatchObject({
+      actionError: { code: 'UNAUTHORIZED' },
+    });
   });
 });
 
@@ -124,7 +120,7 @@ describe('reportRealEstateReviewAction', () => {
     expect(result).toEqual({ success: true, message: 'Reporte enviado' });
   });
 
-  it('throws UNAUTHORIZED when no user', async () => {
+  it('returns UNAUTHORIZED when no user', async () => {
     mockCreateServerActionDeps.mockResolvedValue({
       supabase: {
         auth: {
@@ -135,6 +131,8 @@ describe('reportRealEstateReviewAction', () => {
       rateLimit: mockRateLimit,
     });
 
-    await expect(reportRealEstateReviewAction({})).rejects.toMatchObject({ code: 'UNAUTHORIZED' });
+    await expect(reportRealEstateReviewAction({})).resolves.toMatchObject({
+      actionError: { code: 'UNAUTHORIZED' },
+    });
   });
 });

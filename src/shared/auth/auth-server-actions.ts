@@ -1,5 +1,6 @@
 'use server';
 
+import { withActionErrors } from '@/shared/actions/with-action-errors.util';
 import { z } from 'zod';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { withRateLimit } from '@/lib/redis';
@@ -16,7 +17,7 @@ const getAuthCallbackUrl = () => buildSiteUrl('/auth/callback');
 // aunque el formulario ya valide en el cliente.
 const emailSchema = z.string().trim().toLowerCase().max(254).pipe(z.email());
 
-export async function signInWithEmailServer(email: string): Promise<{ success: boolean }> {
+export const signInWithEmailServer = withActionErrors(async (email: string) => {
   const parsedEmail = emailSchema.safeParse(email);
 
   if (!parsedEmail.success) {
@@ -36,13 +37,14 @@ export async function signInWithEmailServer(email: string): Promise<{ success: b
   });
 
   if (error) {
+    if (error.status === 429) throw createError('RATE_LIMIT');
     throw error;
   }
 
   return { success: true };
-}
+});
 
-export async function signInWithGoogleServer(): Promise<{ url: string }> {
+export const signInWithGoogleServer = withActionErrors(async () => {
   const supabase = await createSupabaseServerClient();
 
   // Clave por IP: con una clave global, un solo cliente agotaba el cupo y
@@ -65,7 +67,7 @@ export async function signInWithGoogleServer(): Promise<{ url: string }> {
   }
 
   return { url: data.url };
-}
+});
 
 export async function signOutServer(): Promise<{ success: boolean }> {
   const supabase = await createSupabaseServerClient();

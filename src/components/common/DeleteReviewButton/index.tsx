@@ -77,9 +77,6 @@ export const DeleteReviewButton: React.FC<DeleteReviewButtonProps> = ({
         },
         onError: () => {
           toast.dismiss(`delete-${review.id}`);
-          toast.error('Error inesperado', {
-            description: 'No se pudo eliminar la reseña. Inténtalo de nuevo.',
-          });
         },
       }
     );

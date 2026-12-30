@@ -73,7 +73,7 @@ describe('createUpdateRealEstateReviewUseCase', () => {
         reviewId: '550e8400-e29b-41d4-a716-446655440000',
         rating: 10,
       })
-    ).rejects.toThrow('rating:');
+    ).rejects.toMatchObject({ code: 'VALIDATION_ERROR' });
 
     expect(updateReview).not.toHaveBeenCalled();
   });

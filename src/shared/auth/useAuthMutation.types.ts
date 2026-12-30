@@ -1,7 +1,8 @@
 import type { MutateOptions, QueryKey, UseMutationOptions } from '@tanstack/react-query';
+import type { ActionFailure } from '@/shared/actions/action-failure.types';
 
 export type UseAuthMutationConfig<TData, TError, TVariables> = {
-  mutationFn: (variables: TVariables) => Promise<TData>;
+  mutationFn: (variables: TVariables) => Promise<TData | ActionFailure>;
   authErrorMessage?: string;
   showErrorToast?: boolean;
   errorToastMessage?: string | ((error: TError) => string);

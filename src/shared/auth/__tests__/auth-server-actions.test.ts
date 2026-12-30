@@ -48,8 +48,10 @@ describe('signInWithEmailServer', () => {
   it('rejects an invalid email before rate limiting or calling Supabase', async () => {
     const { signInWithEmailServer } = await import('../auth-server-actions');
 
-    await expect(signInWithEmailServer('no-es-un-email')).rejects.toMatchObject({
-      code: 'INVALID_INPUT',
+    await expect(signInWithEmailServer('no-es-un-email')).resolves.toMatchObject({
+      actionError: {
+        code: 'INVALID_INPUT',
+      },
     });
     expect(mockWithRateLimit).not.toHaveBeenCalled();
     expect(mockSignInWithOtp).not.toHaveBeenCalled();
@@ -89,6 +91,18 @@ describe('signInWithEmailServer', () => {
     await expect(signInWithEmailServer('user@test.com')).rejects.toThrow(
       'Email rate limit exceeded'
     );
+  });
+
+  it('returns RATE_LIMIT when Supabase answers 429', async () => {
+    mockSignInWithOtp.mockResolvedValue({
+      error: Object.assign(new Error('email rate limit exceeded'), { status: 429 }),
+    });
+
+    const { signInWithEmailServer } = await import('../auth-server-actions');
+
+    await expect(signInWithEmailServer('user@test.com')).resolves.toMatchObject({
+      actionError: { code: 'RATE_LIMIT' },
+    });
   });
 
   it('calls createSupabaseServerClient', async () => {

@@ -53,7 +53,7 @@ describe('createRealEstateReviewAction', () => {
     expect(useCase).toHaveBeenCalledWith(input);
   });
 
-  it('throws UNAUTHORIZED when no user', async () => {
+  it('returns UNAUTHORIZED when no user', async () => {
     (createServerActionDeps as unknown as ReturnType<typeof vi.fn>).mockResolvedValue(
       mockDeps({
         supabase: {
@@ -62,7 +62,9 @@ describe('createRealEstateReviewAction', () => {
       })
     );
 
-    await expect(createRealEstateReviewAction({})).rejects.toThrow('Debés iniciar sesión.');
+    await expect(createRealEstateReviewAction({})).resolves.toMatchObject({
+      actionError: { message: 'Debés iniciar sesión.' },
+    });
     expect(mockCreateUseCase).not.toHaveBeenCalled();
   });
 
@@ -97,7 +99,7 @@ describe('updateRealEstateReviewAction', () => {
     expect(useCase).toHaveBeenCalledWith({ reviewId: 'review-1', comment: 'Updated' });
   });
 
-  it('throws UNAUTHORIZED when no user', async () => {
+  it('returns UNAUTHORIZED when no user', async () => {
     (createServerActionDeps as unknown as ReturnType<typeof vi.fn>).mockResolvedValue(
       mockDeps({
         supabase: {
@@ -106,9 +108,9 @@ describe('updateRealEstateReviewAction', () => {
       })
     );
 
-    await expect(updateRealEstateReviewAction('review-1', {})).rejects.toThrow(
-      'Debés iniciar sesión.'
-    );
+    await expect(updateRealEstateReviewAction('review-1', {})).resolves.toMatchObject({
+      actionError: { message: 'Debés iniciar sesión.' },
+    });
     expect(mockUpdateUseCase).not.toHaveBeenCalled();
   });
 
@@ -136,7 +138,7 @@ describe('deleteRealEstateReviewAction', () => {
     expect(useCase).toHaveBeenCalledWith({ reviewId: 'review-1' });
   });
 
-  it('throws UNAUTHORIZED when no user', async () => {
+  it('returns UNAUTHORIZED when no user', async () => {
     (createServerActionDeps as unknown as ReturnType<typeof vi.fn>).mockResolvedValue(
       mockDeps({
         supabase: {
@@ -145,7 +147,9 @@ describe('deleteRealEstateReviewAction', () => {
       })
     );
 
-    await expect(deleteRealEstateReviewAction('review-1')).rejects.toThrow('Debés iniciar sesión.');
+    await expect(deleteRealEstateReviewAction('review-1')).resolves.toMatchObject({
+      actionError: { message: 'Debés iniciar sesión.' },
+    });
     expect(mockDeleteUseCase).not.toHaveBeenCalled();
   });
 

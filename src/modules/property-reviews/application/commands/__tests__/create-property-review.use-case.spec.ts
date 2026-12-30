@@ -131,7 +131,10 @@ describe('createCreatePropertyReviewUseCase', () => {
           title: 'corto',
         },
       })
-    ).rejects.toThrow('title:');
+    ).rejects.toMatchObject({
+      code: 'VALIDATION_ERROR',
+      message: expect.not.stringContaining('title:'),
+    });
 
     expect(createReview).not.toHaveBeenCalled();
   });

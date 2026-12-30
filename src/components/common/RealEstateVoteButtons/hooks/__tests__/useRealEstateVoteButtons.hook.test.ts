@@ -66,7 +66,7 @@ describe('useRealEstateVoteButtons', () => {
     expect(mockRefetchRealEstate).toHaveBeenCalled();
   });
 
-  it('debe mostrar toast error cuando mutateAsync falla', async () => {
+  it('no duplica el aviso de useAuthMutation cuando mutateAsync falla', async () => {
     mockMutateAsync.mockRejectedValueOnce(new Error('Error'));
 
     const { result } = renderHook(() => useRealEstateVoteButtons(defaultProps));
@@ -75,9 +75,7 @@ describe('useRealEstateVoteButtons', () => {
       await result.current.handleVote(VoteType.DISLIKE);
     });
 
-    expect(toast.error).toHaveBeenCalledWith('Error inesperado', {
-      description: 'No se pudo actualizar la inmobiliaria. Inténtalo de nuevo.',
-    });
+    expect(toast.error).not.toHaveBeenCalled();
     expect(mockRefetchRealEstate).not.toHaveBeenCalled();
   });
 });

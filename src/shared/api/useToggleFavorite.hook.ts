@@ -1,5 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
+import type { ActionFailure } from '@/shared/actions/action-failure.types';
 import { useAuthMutation } from '@/shared/auth/useAuthMutation.hook';
 
 type ToggleFavoriteResponse = {
@@ -8,7 +9,7 @@ type ToggleFavoriteResponse = {
 };
 
 export const useToggleFavorite = <TVariables>(
-  mutationFn: (variables: TVariables) => Promise<ToggleFavoriteResponse>,
+  mutationFn: (variables: TVariables) => Promise<ToggleFavoriteResponse | ActionFailure>,
   queryKeys: string[][],
   errorMessage?: string
 ) => {
@@ -16,6 +17,7 @@ export const useToggleFavorite = <TVariables>(
 
   return useAuthMutation({
     mutationFn,
+    showErrorToast: false,
     onSuccess: (data) => {
       if (data.success) {
         queryKeys.forEach((key) => queryClient.invalidateQueries({ queryKey: key }));

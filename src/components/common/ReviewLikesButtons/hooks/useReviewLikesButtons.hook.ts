@@ -2,6 +2,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useGetReviewVote, voteReviewAction } from '@/modules/property-reviews/presentation';
 import { REVIEW_KEYS } from '@/constants/query-keys.constant';
 import { VoteType } from '@/types/vote-type';
+import { callAction } from '@/shared/actions/call-action.util';
 import { toast } from 'sonner';
 import { usePathname } from 'next/navigation';
 import { useRef, useTransition } from 'react';
@@ -21,13 +22,13 @@ export const useReviewLikesButtons = (props: { id: string }) => {
 
     startTransition(async () => {
       try {
-        await voteReviewAction(reviewId, voteType, path);
+        await callAction(() => voteReviewAction(reviewId, voteType, path));
         await Promise.all([
           refetch(),
           queryClient.invalidateQueries({ queryKey: [REVIEW_KEYS.getReviewById, reviewId] }),
         ]);
       } catch (error) {
-        toast.warning(error instanceof Error ? error.message : 'Vote failed');
+        toast.warning(error instanceof Error ? error.message : 'No se pudo registrar el voto');
       } finally {
         isPendingRef.current = false;
       }

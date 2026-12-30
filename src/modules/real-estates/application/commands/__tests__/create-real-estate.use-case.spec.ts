@@ -95,7 +95,10 @@ describe('createCreateRealEstateUseCase', () => {
       execute({
         real_estate_name: 'abc',
       })
-    ).rejects.toThrow('real_estate_name:');
+    ).rejects.toMatchObject({
+      code: 'VALIDATION_ERROR',
+      message: expect.not.stringContaining('real_estate_name:'),
+    });
 
     expect(createRealEstate).not.toHaveBeenCalled();
   });

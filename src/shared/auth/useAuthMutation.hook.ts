@@ -2,6 +2,7 @@ import { useMutation, useQueryClient, type UseMutationResult } from '@tanstack/r
 import { useVerifyAuthentication } from '@/modules/profiles/presentation';
 import type { UseAuthMutationConfig } from './useAuthMutation.types';
 import { ErrorMessages } from '@/lib/errors';
+import { callAction } from '@/shared/actions/call-action.util';
 import { toast } from 'sonner';
 
 export const useAuthMutation = <TData, TError = Error, TVariables = void>(
@@ -50,7 +51,7 @@ export const useAuthMutation = <TData, TError = Error, TVariables = void>(
       throw new Error(authErrorMessage);
     }
 
-    return mutationFn(variables);
+    return callAction(() => mutationFn(variables));
   };
 
   return useMutation({

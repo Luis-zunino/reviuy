@@ -1,5 +1,6 @@
 'use server';
 
+import { withActionErrors } from '@/shared/actions/with-action-errors.util';
 import { z } from 'zod';
 import { VoteType } from '@/types/vote-type';
 import {
@@ -13,45 +14,49 @@ import { createError } from '@/lib/errors';
 
 const voteTypeSchema = z.enum(VoteType);
 
-export const voteRealEstateAction = async (realEstateId: string, voteType: VoteType) => {
-  const { supabase, getCurrentUserId, rateLimit } = await createServerActionDeps();
+export const voteRealEstateAction = withActionErrors(
+  async (realEstateId: string, voteType: VoteType) => {
+    const { supabase, getCurrentUserId, rateLimit } = await createServerActionDeps();
 
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) throw createError('UNAUTHORIZED', 'Debés iniciar sesión.');
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
+    if (!user) throw createError('UNAUTHORIZED', 'Debés iniciar sesión.');
 
-  const voteRealEstateUseCase = createVoteRealEstateUseCase({
-    getCurrentUserId,
-    rateLimit,
-    repository: new SupabaseRealEstateCommandRepository(supabase),
-  });
+    const voteRealEstateUseCase = createVoteRealEstateUseCase({
+      getCurrentUserId,
+      rateLimit,
+      repository: new SupabaseRealEstateCommandRepository(supabase),
+    });
 
-  voteTypeSchema.parse(voteType);
+    voteTypeSchema.parse(voteType);
 
-  return voteRealEstateUseCase({ realEstateId, voteType });
-};
+    return voteRealEstateUseCase({ realEstateId, voteType });
+  }
+);
 
-export const voteRealEstateReviewAction = async (reviewId: string, voteType: VoteType) => {
-  const { supabase, getCurrentUserId, rateLimit } = await createServerActionDeps();
+export const voteRealEstateReviewAction = withActionErrors(
+  async (reviewId: string, voteType: VoteType) => {
+    const { supabase, getCurrentUserId, rateLimit } = await createServerActionDeps();
 
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) throw createError('UNAUTHORIZED', 'Debés iniciar sesión.');
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
+    if (!user) throw createError('UNAUTHORIZED', 'Debés iniciar sesión.');
 
-  const voteRealEstateReviewUseCase = createVoteRealEstateReviewUseCase({
-    getCurrentUserId,
-    rateLimit,
-    repository: new SupabaseRealEstateCommandRepository(supabase),
-  });
+    const voteRealEstateReviewUseCase = createVoteRealEstateReviewUseCase({
+      getCurrentUserId,
+      rateLimit,
+      repository: new SupabaseRealEstateCommandRepository(supabase),
+    });
 
-  voteTypeSchema.parse(voteType);
+    voteTypeSchema.parse(voteType);
 
-  return voteRealEstateReviewUseCase({ reviewId, voteType });
-};
+    return voteRealEstateReviewUseCase({ reviewId, voteType });
+  }
+);
 
-export const toggleFavoriteRealEstateAction = async (realEstateId: string) => {
+export const toggleFavoriteRealEstateAction = withActionErrors(async (realEstateId: string) => {
   const { supabase, getCurrentUserId, rateLimit } = await createServerActionDeps();
 
   const {
@@ -66,4 +71,4 @@ export const toggleFavoriteRealEstateAction = async (realEstateId: string) => {
   });
 
   return toggleFavoriteRealEstateUseCase({ realEstateId });
-};
+});

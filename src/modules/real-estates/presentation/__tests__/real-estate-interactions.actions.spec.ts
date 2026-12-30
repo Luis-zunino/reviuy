@@ -56,7 +56,7 @@ describe('voteRealEstateAction', () => {
     });
   });
 
-  it('throws UNAUTHORIZED when no user', async () => {
+  it('returns UNAUTHORIZED when no user', async () => {
     (createServerActionDeps as unknown as ReturnType<typeof vi.fn>).mockResolvedValue(
       mockDeps({
         supabase: {
@@ -65,17 +65,19 @@ describe('voteRealEstateAction', () => {
       })
     );
 
-    await expect(voteRealEstateAction('real-estate-1', VoteType.LIKE)).rejects.toThrow(
-      'Debés iniciar sesión.'
-    );
+    await expect(voteRealEstateAction('real-estate-1', VoteType.LIKE)).resolves.toMatchObject({
+      actionError: { message: 'Debés iniciar sesión.' },
+    });
     expect(mockVoteRealEstateUseCase).not.toHaveBeenCalled();
   });
 
-  it('throws Zod error for invalid vote type', async () => {
+  it('returns VALIDATION_ERROR for invalid vote type', async () => {
     const useCase = vi.fn();
     mockVoteRealEstateUseCase.mockReturnValue(useCase);
 
-    await expect(voteRealEstateAction('real-estate-1', 'INVALID' as VoteType)).rejects.toThrow();
+    await expect(
+      voteRealEstateAction('real-estate-1', 'INVALID' as VoteType)
+    ).resolves.toMatchObject({ actionError: { code: 'VALIDATION_ERROR' } });
     expect(useCase).not.toHaveBeenCalled();
   });
 
@@ -105,7 +107,7 @@ describe('voteRealEstateReviewAction', () => {
     expect(useCase).toHaveBeenCalledWith({ reviewId: 'review-1', voteType: VoteType.DISLIKE });
   });
 
-  it('throws UNAUTHORIZED when no user', async () => {
+  it('returns UNAUTHORIZED when no user', async () => {
     (createServerActionDeps as unknown as ReturnType<typeof vi.fn>).mockResolvedValue(
       mockDeps({
         supabase: {
@@ -114,17 +116,19 @@ describe('voteRealEstateReviewAction', () => {
       })
     );
 
-    await expect(voteRealEstateReviewAction('review-1', VoteType.LIKE)).rejects.toThrow(
-      'Debés iniciar sesión.'
-    );
+    await expect(voteRealEstateReviewAction('review-1', VoteType.LIKE)).resolves.toMatchObject({
+      actionError: { message: 'Debés iniciar sesión.' },
+    });
     expect(mockVoteRealEstateReviewUseCase).not.toHaveBeenCalled();
   });
 
-  it('throws Zod error for invalid vote type', async () => {
+  it('returns VALIDATION_ERROR for invalid vote type', async () => {
     const useCase = vi.fn();
     mockVoteRealEstateReviewUseCase.mockReturnValue(useCase);
 
-    await expect(voteRealEstateReviewAction('review-1', 'INVALID' as VoteType)).rejects.toThrow();
+    await expect(
+      voteRealEstateReviewAction('review-1', 'INVALID' as VoteType)
+    ).resolves.toMatchObject({ actionError: { code: 'VALIDATION_ERROR' } });
     expect(useCase).not.toHaveBeenCalled();
   });
 
@@ -154,7 +158,7 @@ describe('toggleFavoriteRealEstateAction', () => {
     expect(useCase).toHaveBeenCalledWith({ realEstateId: 'real-estate-1' });
   });
 
-  it('throws UNAUTHORIZED when no user', async () => {
+  it('returns UNAUTHORIZED when no user', async () => {
     (createServerActionDeps as unknown as ReturnType<typeof vi.fn>).mockResolvedValue(
       mockDeps({
         supabase: {
@@ -163,9 +167,9 @@ describe('toggleFavoriteRealEstateAction', () => {
       })
     );
 
-    await expect(toggleFavoriteRealEstateAction('real-estate-1')).rejects.toThrow(
-      'Debés iniciar sesión.'
-    );
+    await expect(toggleFavoriteRealEstateAction('real-estate-1')).resolves.toMatchObject({
+      actionError: { message: 'Debés iniciar sesión.' },
+    });
     expect(mockToggleFavoriteUseCase).not.toHaveBeenCalled();
   });
 

@@ -68,7 +68,7 @@ describe.each([
     const result = await action({ ...target, reason: 'spam', description: 'Contenido engañoso' });
     await runAfterTasks();
 
-    expect(result.success).toBe(true);
+    expect(result).toMatchObject({ success: true });
     expect(rpc).toHaveBeenCalledExactlyOnceWith(rpcName, expect.any(Object));
     expect(mockFetch).toHaveBeenCalledTimes(1);
     expect(sentPayload()).toMatchObject({
@@ -86,7 +86,7 @@ describe.each([
     const result = await action({ ...target, reason: 'spam' });
     void runAfterTasks();
 
-    expect(result.success).toBe(true);
+    expect(result).toMatchObject({ success: true });
     await vi.waitFor(() => expect(mockFetch).toHaveBeenCalledTimes(1));
   });
 
@@ -98,7 +98,7 @@ describe.each([
     const result = await action({ ...target, reason: 'spam' });
     await runAfterTasks();
 
-    expect(result.success).toBe(true);
+    expect(result).toMatchObject({ success: true });
     const [error] = vi.mocked(captureException).mock.calls[0];
     expect(error).toBeInstanceOf(Error);
     expect(error).toMatchObject({ message: 'Resend (validation_error): Invalid from' });
