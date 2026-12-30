@@ -1,72 +1,20 @@
-import { useHasUserReportedReview, useReportReview } from '@/modules/property-reviews/presentation';
-import React, { useState } from 'react';
-import { validateText } from '@/utils/textValidation.util';
-import { toast } from 'sonner';
-import type { UseReportReviewButtonProps } from './types';
+import { useReportDialog } from '@/components/common/ReportDialog/hooks';
 import { reportReviewReasons } from '@/constants/report-review-reasons.constant';
+import { useHasUserReportedReview, useReportReview } from '@/modules/property-reviews/presentation';
+import type { UseReportReviewButtonProps } from './types';
 
-export const useReportReviewButton = (props: UseReportReviewButtonProps) => {
-  const { review } = props;
-  const [isOpen, setIsOpen] = useState(false);
-  const [selectedReason, setSelectedReason] = useState('');
-  const [description, setDescription] = useState('');
-
+export const useReportReviewButton = ({ review }: UseReportReviewButtonProps) => {
+  const reviewId = review.id ?? '';
   const { mutateAsync, isPending } = useReportReview();
-  const { data: hasReported } = useHasUserReportedReview(review.id ?? '');
-
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-
-    if (!selectedReason) {
-      return;
-    }
-
-    if (description.trim()) {
-      const validation = validateText(description);
-      if (!validation.isValid) {
-        toast.error(validation.message || 'El texto contiene contenido no permitido');
-        return;
-      }
-    }
-
-    await mutateAsync(
-      {
-        review_id: review.id ?? '',
-        reason: selectedReason,
-        description: description.trim() || undefined,
-      },
-      {
-        onSuccess: ({ success, message, error }) => {
-          if (success) {
-            toast.success(message || 'Reporte enviado');
-            setIsOpen(false);
-            setSelectedReason('');
-            setDescription('');
-          } else {
-            toast.error(error || 'Error al enviar el reporte');
-          }
-        },
-      }
-    );
-  };
-
-  const handleCancel = () => {
-    setIsOpen(false);
-    setSelectedReason('');
-    setDescription('');
-  };
+  const { data: hasReported } = useHasUserReportedReview(reviewId);
+  const dialog = useReportDialog({
+    sendReport: (values, options) => mutateAsync({ review_id: reviewId, ...values }, options),
+  });
 
   return {
-    isOpen,
-    onOpenChange: setIsOpen,
-    onSubmit: handleSubmit,
-    selectedReason,
-    onReasonChange: setSelectedReason,
-    description,
-    onDescriptionChange: setDescription,
-    onCancel: handleCancel,
+    ...dialog,
     isPending,
-    showReportedButton: !review?.is_mine,
+    showReportedButton: !review.is_mine,
     hasReported,
     reportReasons: reportReviewReasons,
   };
