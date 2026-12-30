@@ -12,6 +12,7 @@ export interface GetHomeHighlightsQueryDependencies {
 const valueOr = <T, F>(result: PromiseSettledResult<T>, fallback: F): T | F => {
   if (result.status === 'fulfilled') return result.value;
 
+  console.error('No se pudo cargar una sección de la home:', result.reason);
   return fallback;
 };
 
