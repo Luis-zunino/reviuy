@@ -1,4 +1,4 @@
--- Datos reales de la home (migración 003).
+-- Datos reales de la home (sección HOME de la migración 001).
 BEGIN;
 
 CREATE EXTENSION IF NOT EXISTS pgtap;

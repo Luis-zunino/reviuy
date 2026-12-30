@@ -59,7 +59,7 @@ Estos ítems cierran brechas visibles y reducen deuda técnica.
 
 - **Prioridad**: P0
 - **Esfuerzo**: Medio (2-3 sprints)
-- **Estado**: Implementado en código (dic 2026). Tres RPCs públicas (migración 003) leídas en el servidor; la home queda cacheada y se refresca como mucho cada 5 minutos. El barrio se deduce de la dirección de Nominatim. Pendiente: medir la carga en producción.
+- **Estado**: Implementado en código (dic 2026). Tres RPCs públicas (sección HOME de la migración 001) leídas en el servidor; la home queda cacheada y se refresca como mucho cada 5 minutos. El barrio se deduce de la dirección de Nominatim. Pendiente: medir la carga en producción.
 - **Beneficio**: La home pasa de demostración a producto real. Credibilidad.
 - **Alcance**:
   - Reemplazar reseñas destacadas hardcoded por query real al top de reseñas por votos
