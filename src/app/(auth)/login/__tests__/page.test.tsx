@@ -53,6 +53,19 @@ describe('AuthPage (login page)', () => {
     });
   });
 
+  it('returns to the pending destination when the session is already active', async () => {
+    Object.defineProperty(globalThis, 'location', {
+      writable: true,
+      value: { href: '', search: '?redirectTo=%2Fprofile' },
+    });
+    useAuthContextMock.mockReturnValue({ isAuthenticated: true, loading: false });
+    await renderPage();
+
+    await waitFor(() => {
+      expect(globalThis.location.href).toBe('/profile');
+    });
+  });
+
   it('does NOT redirect when loading is true', async () => {
     useAuthContextMock.mockReturnValue({ isAuthenticated: true, loading: true });
     await renderPage();
@@ -67,16 +80,18 @@ describe('AuthPage (login page)', () => {
     expect(globalThis.location.href).toBe('');
   });
 
-  it('shows an error toast when /auth/callback redirects with ?error=auth_callback', async () => {
+  it('shows an error toast when /auth/callback redirects with ?error=expired&redirectTo=%2Fprofile', async () => {
     Object.defineProperty(globalThis, 'location', {
       writable: true,
-      value: { href: '', search: '?error=auth_callback' },
+      value: { href: '', search: '?error=expired&redirectTo=%2Fprofile' },
     });
     useAuthContextMock.mockReturnValue({ isAuthenticated: false, loading: false });
     await renderPage();
 
     await waitFor(() => {
-      expect(toastErrorMock).toHaveBeenCalledWith('Error de autenticación', expect.any(Object));
+      expect(toastErrorMock).toHaveBeenCalledWith('Error al iniciar sesión', {
+        description: expect.stringContaining('venció'),
+      });
     });
   });
 

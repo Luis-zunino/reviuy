@@ -262,6 +262,31 @@ describe('useCreateOrUpdateReviewForm (edición con fotos)', () => {
     await waitFor(() => expect(mocks.upload).toHaveBeenCalledTimes(1));
   });
 
+  it('no repite el aviso si falló la mutación, que ya lo mostró', async () => {
+    mocks.update.mockRejectedValueOnce(new Error('Límite alcanzado'));
+    render(withClient(createReview()));
+
+    fireEvent.click(saveButton());
+
+    await waitFor(() => expect(toast.dismiss).toHaveBeenCalled());
+    await waitFor(() => expect(saveButton()).toBeEnabled());
+    expect(toast.error).not.toHaveBeenCalled();
+  });
+
+  it('avisa si falla algo ajeno a la mutación', async () => {
+    mocks.replace.mockImplementationOnce(() => {
+      throw new Error('boom');
+    });
+    render(withClient(createReview()));
+
+    fireEvent.click(saveButton());
+
+    await waitFor(() =>
+      expect(toast.error).toHaveBeenCalledExactlyOnceWith('Error inesperado', expect.anything())
+    );
+    expect(toast.dismiss).toHaveBeenCalled();
+  });
+
   it('nunca crea una reseña si se pierden los datos de la que se edita', async () => {
     const { rerender } = render(withClient(createReview()));
     rerender(withClient(null));

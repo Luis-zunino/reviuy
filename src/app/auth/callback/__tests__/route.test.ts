@@ -18,29 +18,50 @@ describe('GET /auth/callback', () => {
     vi.clearAllMocks();
   });
 
-  it('redirects to login with an error when there is no code', async () => {
+  it.each([
+    ['?error=access_denied', 'cancelled'],
+    ['?error=access_denied&error_code=otp_expired', 'expired'],
+    ['', 'unknown'],
+  ])('redirects to login with the reason when there is no code: %s', async (query, reason) => {
     const { GET } = await import('../route');
 
-    const response = await GET(callbackRequest('?error=access_denied'));
+    const response = await GET(callbackRequest(query));
 
-    expect(response.headers.get('location')).toBe(
-      'http://localhost:3000/login?error=auth_callback'
-    );
+    expect(response.headers.get('location')).toBe(`http://localhost:3000/login?error=${reason}`);
     expect(mockExchangeCodeForSession).not.toHaveBeenCalled();
   });
 
-  it('redirects to login with an error when the code exchange fails', async () => {
-    mockExchangeCodeForSession.mockResolvedValue({
-      data: { user: null },
-      error: { message: 'invalid flow state' },
-    });
+  it.each([
+    ['pkce_code_verifier_not_found', 'other_browser'],
+    ['bad_code_verifier', 'other_browser'],
+    ['flow_state_expired', 'expired'],
+    ['unexpected_failure', 'unknown'],
+  ])('explains why the code exchange failed: %s', async (code, reason) => {
+    mockExchangeCodeForSession.mockResolvedValue({ data: { user: null }, error: { code } });
     const { GET } = await import('../route');
 
-    const response = await GET(callbackRequest('?code=expired'));
+    const response = await GET(callbackRequest('?code=x&redirectTo=%2Fprofile'));
 
     expect(response.headers.get('location')).toBe(
-      'http://localhost:3000/login?error=auth_callback'
+      `http://localhost:3000/login?error=${reason}&redirectTo=%2Fprofile`
     );
+  });
+
+  it('sends the email link to the confirmation step without spending it or exposing the token', async () => {
+    const { GET } = await import('../route');
+
+    const response = await GET(callbackRequest('?redirectTo=%2Fprofile&token_hash=pkce_abc'));
+
+    expect(response.headers.get('location')).toBe(
+      'http://localhost:3000/auth/confirm?redirectTo=%2Fprofile'
+    );
+    expect(response.cookies.get('login_token_hash')).toMatchObject({
+      value: 'pkce_abc',
+      httpOnly: true,
+      sameSite: 'lax',
+      path: '/auth/confirm',
+    });
+    expect(mockExchangeCodeForSession).not.toHaveBeenCalled();
   });
 
   it('redirects to home when the user accepted the current terms', async () => {
@@ -69,5 +90,18 @@ describe('GET /auth/callback', () => {
     const response = await GET(callbackRequest('?code=valid'));
 
     expect(response.headers.get('location')).toBe('http://localhost:3000/auth/accept-terms');
+  });
+
+  it.each([
+    ['%2Fprofile', 'http://localhost:3000/auth/accept-terms?redirectTo=%2Fprofile'],
+    ['https%3A%2F%2Fevil.com', 'http://localhost:3000/auth/accept-terms'],
+    ['%2F%2Fevil.com', 'http://localhost:3000/auth/accept-terms'],
+  ])('keeps only internal destinations: %s', async (redirectTo, location) => {
+    mockExchangeCodeForSession.mockResolvedValue({ data: { user: {} }, error: null });
+    const { GET } = await import('../route');
+
+    const response = await GET(callbackRequest(`?code=valid&redirectTo=${redirectTo}`));
+
+    expect(response.headers.get('location')).toBe(location);
   });
 });

@@ -1,6 +1,11 @@
 import { PagesUrls } from '@/enums/pagesUrls.enum';
 import { NextResponse, type NextRequest } from 'next/server';
 import { createServerClient } from '@supabase/ssr';
+import {
+  getSafeRedirectPath,
+  REDIRECT_PARAM,
+  withRedirectTo,
+} from '@/shared/auth/redirect-path.util';
 import { hasAcceptedCurrentTerms } from '@/shared/auth/terms.util';
 
 const PROTECTED_ROUTE_PATTERNS = [
@@ -103,17 +108,17 @@ export async function proxy(request: NextRequest) {
   };
 
   const pathname = request.nextUrl.pathname;
+  const currentPath = `${pathname}${request.nextUrl.search}`;
   const isProtected = matchesRoute(pathname, PROTECTED_ROUTE_PATTERNS);
   const isAuthRoute = matchesRoute(pathname, AUTH_ROUTE_PATTERNS);
 
   if (isProtected && !hasSession) {
-    const redirectUrl = new URL(PagesUrls.LOGIN, request.url);
-    redirectUrl.searchParams.set('redirectTo', pathname);
-    return redirectTo(redirectUrl);
+    return redirectTo(new URL(withRedirectTo(PagesUrls.LOGIN, currentPath), request.url));
   }
 
   if (hasSession && isAuthRoute) {
-    return redirectTo(new URL(PagesUrls.HOME, request.url));
+    const destination = getSafeRedirectPath(request.nextUrl.searchParams.get(REDIRECT_PARAM));
+    return redirectTo(new URL(destination, request.url));
   }
 
   // Términos: el callback ya lo verifica al iniciar sesión, pero este es el control
@@ -127,7 +132,7 @@ export async function proxy(request: NextRequest) {
     !matchesRoute(pathname, TERMS_EXEMPT_ROUTE_PATTERNS) &&
     !hasAcceptedCurrentTerms(claims)
   ) {
-    return redirectTo(new URL(PagesUrls.ACCEPT_TERMS, request.url));
+    return redirectTo(new URL(withRedirectTo(PagesUrls.ACCEPT_TERMS, currentPath), request.url));
   }
 
   return withSecurityHeaders(response, hasSession);

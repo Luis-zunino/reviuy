@@ -114,7 +114,7 @@ describe('useLogin', () => {
 
       await submitEmail('user@test.com');
 
-      expect(signInWithEmailServerMock).toHaveBeenCalledWith('user@test.com');
+      expect(signInWithEmailServerMock).toHaveBeenCalledWith('user@test.com', '/home');
     });
 
     it('shows success toast after successful sign-in', async () => {

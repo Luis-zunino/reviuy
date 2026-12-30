@@ -108,6 +108,16 @@ describe('proxy', () => {
     expect(response.headers.get('location')).toBe('http://localhost:3000/auth/accept-terms');
   });
 
+  it('keeps the destination, query included, while the terms are accepted', async () => {
+    mockSession({ sub: 'user-1', user_metadata: {} });
+
+    const response = await run('/review/create?osm=1');
+
+    expect(response.headers.get('location')).toBe(
+      'http://localhost:3000/auth/accept-terms?redirectTo=%2Freview%2Fcreate%3Fosm%3D1'
+    );
+  });
+
   it.each(['/auth/accept-terms', '/auth/callback', '/terminos', '/privacidad'])(
     'does not enforce terms on %s',
     async (path) => {

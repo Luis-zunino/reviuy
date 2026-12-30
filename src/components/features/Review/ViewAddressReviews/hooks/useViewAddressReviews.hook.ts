@@ -2,6 +2,7 @@ import { PagesUrls } from '@/enums/pagesUrls.enum';
 import { useGetAddressInfo } from '@/modules/addresses/presentation';
 import { useRouter, useParams } from 'next/navigation';
 import { toast } from 'sonner';
+import { withRedirectTo } from '@/shared/auth/redirect-path.util';
 import { useAuthContext } from '@/components/providers/AuthProvider';
 import { useGetReviewsByAddress } from '@/modules/property-reviews';
 import { allowsApartmentNumber } from '@/utils/allowsApartmentNumber.util';
@@ -36,7 +37,7 @@ export const useViewAddressReviews = () => {
 
   const handleCreateReview = () => {
     if (!isAuthenticated) {
-      router.push(PagesUrls.LOGIN);
+      router.push(withRedirectTo(PagesUrls.LOGIN, PagesUrls.REVIEW_CREATE));
       return;
     }
 

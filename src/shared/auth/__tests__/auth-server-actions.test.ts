@@ -4,12 +4,14 @@ import { buildSiteUrl } from '@/lib/site-url';
 const mockSignInWithOtp = vi.fn();
 const mockSignInWithOAuth = vi.fn();
 const mockSignOut = vi.fn();
+const mockVerifyOtp = vi.fn();
 
 const mockSupabase = {
   auth: {
     signInWithOtp: mockSignInWithOtp,
     signInWithOAuth: mockSignInWithOAuth,
     signOut: mockSignOut,
+    verifyOtp: mockVerifyOtp,
   },
 };
 
@@ -25,9 +27,11 @@ vi.mock('@/lib/redis', () => ({
 }));
 
 const mockHeaders = vi.fn();
+const mockGetCookie = vi.fn();
 
 vi.mock('next/headers', () => ({
   headers: mockHeaders,
+  cookies: async () => ({ get: mockGetCookie }),
 }));
 
 describe('signInWithEmailServer', () => {
@@ -67,7 +71,7 @@ describe('signInWithEmailServer', () => {
     expect(mockSignInWithOtp).toHaveBeenCalledWith({
       email: 'test@example.com',
       options: {
-        emailRedirectTo: buildSiteUrl('/auth/callback'),
+        emailRedirectTo: buildSiteUrl('/auth/callback?redirectTo=%2Fhome'),
       },
     });
   });
@@ -113,6 +117,49 @@ describe('signInWithEmailServer', () => {
     await signInWithEmailServer('user@test.com');
 
     expect(mockCreateSupabaseServerClient).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('confirmEmailLoginServer', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mockGetCookie.mockReturnValue({ value: 'pkce_abc' });
+  });
+
+  it('verifies the token and returns where to go', async () => {
+    mockVerifyOtp.mockResolvedValue({ data: { user: {} }, error: null });
+
+    const { confirmEmailLoginServer } = await import('../auth-server-actions');
+
+    await expect(confirmEmailLoginServer('/profile')).resolves.toEqual({
+      path: '/auth/accept-terms?redirectTo=%2Fprofile',
+    });
+    expect(mockGetCookie).toHaveBeenCalledWith('login_token_hash');
+    expect(mockVerifyOtp).toHaveBeenCalledWith({ type: 'email', token_hash: 'pkce_abc' });
+  });
+
+  it('asks for a new link when the cookie is gone', async () => {
+    mockGetCookie.mockReturnValue(undefined);
+
+    const { confirmEmailLoginServer } = await import('../auth-server-actions');
+
+    await expect(confirmEmailLoginServer()).resolves.toMatchObject({
+      actionError: { message: expect.stringContaining('venció') },
+    });
+    expect(mockVerifyOtp).not.toHaveBeenCalled();
+  });
+
+  it('explains that the link expired', async () => {
+    mockVerifyOtp.mockResolvedValue({
+      data: { user: null },
+      error: Object.assign(new Error('Token has expired'), { status: 403, code: 'otp_expired' }),
+    });
+
+    const { confirmEmailLoginServer } = await import('../auth-server-actions');
+
+    await expect(confirmEmailLoginServer()).resolves.toMatchObject({
+      actionError: { message: expect.stringContaining('venció') },
+    });
   });
 });
 
@@ -179,7 +226,7 @@ describe('signInWithGoogleServer', () => {
     expect(mockSignInWithOAuth).toHaveBeenCalledWith({
       provider: 'google',
       options: {
-        redirectTo: buildSiteUrl('/auth/callback'),
+        redirectTo: buildSiteUrl('/auth/callback?redirectTo=%2Fhome'),
       },
     });
   });

@@ -192,6 +192,17 @@ otp_expiry = 3600
 # admin_email = "admin@email.com"
 # sender_name = "Admin"
 
+# Enlace de login con token_hash: funciona en cualquier dispositivo (el de Supabase, solo en
+# el navegador que lo pidió). El alta usa "confirmation" y los siguientes logins
+# "magic_link". En producción la misma plantilla se carga en el dashboard.
+[auth.email.template.confirmation]
+subject = "Entrá a ReviUy"
+content_path = "./supabase/templates/login.html"
+
+[auth.email.template.magic_link]
+subject = "Entrá a ReviUy"
+content_path = "./supabase/templates/login.html"
+
 # Uncomment to customize email template
 # [auth.email.template.invite]
 # subject = "You have been invited"

@@ -2,11 +2,14 @@
 
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { useRouter } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
+import { PagesUrls } from '@/enums';
+import { withRedirectTo } from '@/shared/auth/redirect-path.util';
 import { PageWithSidebar } from '@/components/common';
 
 export const NoAuthenticated = () => {
   const { push } = useRouter();
+  const pathname = usePathname();
   return (
     <PageWithSidebar
       title="Acceso requerido"
@@ -16,7 +19,10 @@ export const NoAuthenticated = () => {
         <Card className="w-full mx-auto">
           <CardContent>
             <div className=" space-y-2 flex gap-2 justify-center">
-              <Button variant="ghost" onClick={() => push('/login')}>
+              <Button
+                variant="ghost"
+                onClick={() => push(withRedirectTo(PagesUrls.LOGIN, pathname))}
+              >
                 Iniciar sesión
               </Button>
             </div>

@@ -11,6 +11,7 @@ const { pushMock, pageWithSidebarMock } = vi.hoisted(() => ({
 }));
 
 vi.mock('next/navigation', () => ({
+  usePathname: () => '/profile',
   useRouter: () => ({
     push: pushMock,
   }),
@@ -63,6 +64,6 @@ describe('NoAuthenticated', () => {
 
     await user.click(screen.getByRole('button', { name: /iniciar sesión/i }));
 
-    expect(pushMock).toHaveBeenCalledWith('/login');
+    expect(pushMock).toHaveBeenCalledWith('/login?redirectTo=%2Fprofile');
   });
 });

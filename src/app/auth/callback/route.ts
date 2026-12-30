@@ -1,33 +1,56 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { PagesUrls } from '@/enums';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
-import { AUTH_CALLBACK_ERROR } from '@/shared/auth/auth-callback.constant';
-import { hasAcceptedCurrentTerms } from '@/shared/auth/terms.util';
+import { getAuthCallbackError } from '@/shared/auth/auth-callback-error.util';
+import {
+  LOGIN_TOKEN_COOKIE,
+  LOGIN_TOKEN_COOKIE_OPTIONS,
+} from '@/shared/auth/login-token-cookie.constant';
+import { getPostLoginPath } from '@/shared/auth/post-login-path.util';
+import { REDIRECT_PARAM, withRedirectTo } from '@/shared/auth/redirect-path.util';
 
 /**
- * Destino del magic link y de Google OAuth (flujo PKCE). Intercambia el `code` por la
- * sesión en el servidor, así las cookies quedan seteadas antes del primer render, y
- * decide en un único lugar si el usuario debe aceptar los términos vigentes.
+ * Destino del enlace del email y de Google OAuth. Decide en un único lugar si el usuario
+ * debe aceptar los términos vigentes y a dónde vuelve (`redirectTo`, siempre validado).
  *
- * Los destinos son rutas fijas: no se acepta un "next" arbitrario (open redirect).
+ * - `token_hash`: enlace del email. Funciona en cualquier dispositivo; se confirma con un
+ *   clic en /auth/confirm, que lo recibe en una cookie.
+ * - `code`: Google, y los emails con la plantilla original de Supabase. Es PKCE: solo
+ *   funciona en el navegador que inició el login.
  */
 export async function GET(request: NextRequest) {
-  const code = request.nextUrl.searchParams.get('code');
-  const redirectTo = (path: string) => NextResponse.redirect(new URL(path, request.url));
-  const redirectToLoginWithError = () =>
-    redirectTo(`${PagesUrls.LOGIN}?error=${AUTH_CALLBACK_ERROR}`);
+  const { searchParams } = request.nextUrl;
+  const redirectTo = searchParams.get(REDIRECT_PARAM);
+  const redirect = (path: string) => NextResponse.redirect(new URL(path, request.url));
+  const redirectToLoginWithError = (errorCode?: string | null) =>
+    redirect(
+      withRedirectTo(`${PagesUrls.LOGIN}?error=${getAuthCallbackError(errorCode)}`, redirectTo)
+    );
 
-  // Sin code: link vencido o ya usado, o el proveedor devolvió ?error=...
+  const tokenHash = searchParams.get('token_hash');
+
+  if (tokenHash) {
+    const response = redirect(withRedirectTo(PagesUrls.CONFIRM_LOGIN, redirectTo));
+    response.cookies.set(LOGIN_TOKEN_COOKIE, tokenHash, {
+      ...LOGIN_TOKEN_COOKIE_OPTIONS,
+      secure: request.nextUrl.protocol === 'https:',
+    });
+
+    return response;
+  }
+
+  const code = searchParams.get('code');
+
   if (!code) {
-    return redirectToLoginWithError();
+    return redirectToLoginWithError(searchParams.get('error_code') ?? searchParams.get('error'));
   }
 
   const supabase = await createSupabaseServerClient();
   const { data, error } = await supabase.auth.exchangeCodeForSession(code);
 
   if (error || !data.user) {
-    return redirectToLoginWithError();
+    return redirectToLoginWithError(error?.code);
   }
 
-  return redirectTo(hasAcceptedCurrentTerms(data.user) ? PagesUrls.HOME : PagesUrls.ACCEPT_TERMS);
+  return redirect(getPostLoginPath(data.user, redirectTo));
 }

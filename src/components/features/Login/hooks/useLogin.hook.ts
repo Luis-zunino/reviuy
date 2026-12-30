@@ -6,6 +6,7 @@ import { toast } from 'sonner';
 import { formLoginSchema, type FormLoginSchema } from './types';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { signInWithEmailServer, signInWithGoogleServer } from '@/shared/auth/auth-server-actions';
+import { getCurrentRedirectPath } from '@/shared/auth/redirect-path.util';
 import { callAction } from '@/shared/actions/call-action.util';
 import { ErrorCodes, isAppError } from '@/lib/errors';
 
@@ -34,7 +35,10 @@ export const useLogin = () => {
     setLoading(true);
 
     try {
-      const { url } = await callAction(signInWithGoogleServer, GOOGLE_ERROR_MESSAGE);
+      const { url } = await callAction(
+        () => signInWithGoogleServer(getCurrentRedirectPath()),
+        GOOGLE_ERROR_MESSAGE
+      );
       globalThis.location.href = url;
     } catch (error: unknown) {
       const errorMessage = error instanceof Error ? error.message : GOOGLE_ERROR_MESSAGE;
@@ -54,7 +58,10 @@ export const useLogin = () => {
     setLoading(true);
 
     try {
-      await callAction(() => signInWithEmailServer(data.email), EMAIL_ERROR_MESSAGE);
+      await callAction(
+        () => signInWithEmailServer(data.email, getCurrentRedirectPath()),
+        EMAIL_ERROR_MESSAGE
+      );
 
       toast.success('¡Revisá tu correo!', {
         description: 'Te enviamos un enlace mágico. Hacé click en el enlace para iniciar sesión.',

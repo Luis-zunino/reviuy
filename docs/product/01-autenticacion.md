@@ -23,19 +23,20 @@ Dar acceso a la plataforma sin contraseñas, minimizando la fricción de registr
 1. El usuario abre `/login` y ve un único campo de email (sin contraseña).
 2. Ingresa su email y envía el formulario.
 3. Recibe confirmación en pantalla: *"¡Revisá tu correo! Te enviamos un enlace mágico"*.
-4. Se activa una espera (cooldown) que bloquea reenviar otro enlace durante un tiempo; el contador persiste aunque recargue la página.
-5. El usuario abre el enlace recibido por correo.
-6. La app procesa el callback en `/auth/callback`:
-   - Si ya aceptó los términos vigentes → mensaje *"¡Bienvenido!"* y aterrizaje en la home.
-   - Si nunca los aceptó (o cambió de versión) → redirect a `/auth/accept-terms`.
+4. Abre el enlace recibido por correo, en cualquier dispositivo o navegador, y toca "Entrar" en `/auth/confirm`. El clic evita que los filtros de correo que abren los links lo gasten, y que un link ajeno inicie sesión con solo abrirlo. El token pasa del callback a esa pantalla en una cookie `httpOnly`, nunca en su URL.
+5. Según los términos:
+   - Si ya aceptó los vigentes → vuelve a la página donde estaba (`redirectTo`) o a la home.
+   - Si nunca los aceptó (o cambió de versión) → `/auth/accept-terms`, y al aceptar sigue a ese mismo destino.
 
 ### Excepciones
 
 | Situación | Comportamiento |
 |---|---|
-| Reenvío antes del cooldown | Botón bloqueado; si Supabase devuelve rate limit (429), se avisa *"Esperá un par de minutos…"* y se sugiere revisar spam. |
-| Enlace inválido/expirado | Callback muestra error de autenticación y devuelve a `/login`. |
-| Error inesperado en callback | Toast de error genérico + retorno a `/login`. |
+| Demasiados pedidos | Si Supabase o Upstash devuelven rate limit (429), se avisa *"Esperá un par de minutos…"* y se sugiere revisar spam. |
+| Enlace vencido o ya usado | Se avisa y se ofrece pedir otro, conservando el destino. |
+| Enlace abierto en otro navegador | Solo pasa con la plantilla original de Supabase: se pide abrirlo donde se pidió. |
+| Google cancelado | Aviso *"Cancelaste el inicio de sesión"* en `/login`. |
+| Error inesperado | Aviso genérico en `/login`. |
 
 ## Método 2 — Google OAuth
 
@@ -50,7 +51,7 @@ Todo usuario recién autenticado pasa por `/auth/accept-terms`:
 1. Se muestra resumen de secciones clave + texto completo de los términos.
 2. El botón "Aceptar y continuar" está **deshabilitado** hasta que el usuario scrollee hasta el final del texto completo.
 3. Al aceptar, la firma se guarda **server-side** en `app_metadata` (`terms_accepted_at` + `terms_version`) vía la server action `acceptTermsAction` — service role; el usuario no puede firmar por su cuenta con la anon key.
-4. Redirección a la home.
+4. Redirección al destino pendiente (`redirectTo`) o a la home.
 
 Reglas:
 
@@ -68,12 +69,18 @@ Reglas:
 
 - No existe recuperación de contraseña porque no hay contraseñas.
 - La protección de rutas ocurre en middleware a nivel servidor: valida la sesión contra Supabase y la renueva si está vencida, antes de mostrar la página.
-- Tras loguearse, cualquier `redirectTo` pendiente lleva al usuario a donde intentaba ir originalmente.
+- Tras loguearse, cualquier `redirectTo` pendiente lleva al usuario a donde intentaba ir originalmente. Solo se aceptan rutas internas (`src/shared/auth/redirect-path.util.ts`).
+
+## Configuración en Supabase (dashboard)
+
+Para que el enlace funcione en cualquier dispositivo, en **Authentication → Email Templates** hay que cargar `supabase/templates/login.html` en **Confirm signup** y en **Magic Link**. Orden: primero el deploy de la app, después las plantillas. Mientras no se cambien, los enlaces siguen funcionando, pero solo en el navegador que los pidió.
+
+En **Redirect URLs**, los dominios distintos del Site URL (previews) deben permitir parámetros: `https://<dominio>/**`.
 
 ## Referencias técnicas
 
 - Página login: `src/app/(auth)/login/page.tsx`
-- Lógica login + cooldown: `src/components/features/Login/hooks/useLogin.hook.ts`
-- Callback: `src/app/auth/callback/page.tsx`
+- Lógica login: `src/components/features/Login/hooks/useLogin.hook.ts`
+- Callback: `src/app/auth/callback/route.ts`; confirmación: `src/app/auth/confirm/page.tsx`
 - Gate de términos: `src/components/features/AcceptTerms/AcceptTerms.tsx`, action `src/modules/profiles/presentation/accept-terms.actions.ts`, comparación de versión `src/shared/auth/terms.util.ts`, constantes en `src/constants/legal-terms.constant.ts`
-- Middleware de rutas protegidas: `middleware.ts`
+- Middleware de rutas protegidas: `src/proxy.ts`

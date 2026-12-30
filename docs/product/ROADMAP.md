@@ -158,13 +158,14 @@ Estos ítems cierran brechas visibles y reducen deuda técnica.
   - [ ] Tests E2E de login pasan después de la migración
   - [ ] No hay regresión en el flujo de autenticación
 - **Configuración requerida en producción (Supabase dashboard)**:
-  - [ ] **URL Configuration**: Site URL de producción y `https://<dominio>/auth/callback` en Redirect URLs (también la URL de los preview deploys si se usan)
+  - [ ] **URL Configuration**: Site URL igual al dominio de producción (`www` cuenta como otro). Los demás dominios, como los previews, van en Redirect URLs como `https://<dominio>/**`: la ruta exacta no acepta los parámetros del callback
   - [ ] **SMTP propio** (Resend: `smtp.resend.com`): el SMTP incluido de Supabase solo envía unos pocos emails por hora en todo el proyecto
   - [ ] **Rate limits de Auth**: el login se llama desde el servidor, así que Supabase ve la IP de Vercel y sus límites por IP (sign-ins, verificaciones) pasan a ser un cupo compartido por todos los usuarios. Subirlos y dejar que Upstash (por IP real y por email) sea el límite efectivo
   - [ ] **JWT Signing Keys asimétricas**: con ellas `getClaims()` valida el token localmente; con el secreto HS256 legacy sigue consultando al servidor de Auth en cada request
   - [ ] **Upstash Redis** configurado: sin `UPSTASH_REDIS_REST_*` la app no aplica su propio rate limit
   - [ ] Hosting: si se despliega fuera de Vercel, el proxy debe sobrescribir `x-forwarded-for` (si no, el rate limit por IP se puede evadir)
-- **Limitación conocida**: con PKCE, el magic link solo funciona en el mismo navegador donde se pidió. Para soportar abrirlo en otro dispositivo, cambiar la plantilla de email a `token_hash` + `verifyOtp`.
+- **Enlace en otro dispositivo**: resuelto con `token_hash` + `verifyOtp` (dic 2026).
+  - [ ] Cargar `supabase/templates/login.html` en el dashboard, en Confirm signup y Magic Link, después del deploy
 - **Dependencias**: Ninguna
 
 #### EPIC-17: Hardening de seguridad (pendientes de auditoría)

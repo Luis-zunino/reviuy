@@ -24,4 +24,5 @@ export enum PagesUrls {
   REAL_ESTATE_UPDATE = '/real-estate/[id]/update',
   EXPLORE_REVIEWS = '/explorar',
   ACCEPT_TERMS = '/auth/accept-terms',
+  CONFIRM_LOGIN = '/auth/confirm',
 }

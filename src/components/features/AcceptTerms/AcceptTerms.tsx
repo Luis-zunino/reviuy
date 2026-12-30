@@ -7,6 +7,7 @@ import { PagesUrls } from '@/enums';
 import { LEGAL_TERMS_TEXT, LEGAL_TERMS_SECTIONS } from '@/constants/legal-terms.constant';
 import { toast } from 'sonner';
 import { Loader } from '@/components/common/Loaders';
+import { getCurrentRedirectPath } from '@/shared/auth/redirect-path.util';
 import { hasAcceptedCurrentTerms } from '@/shared/auth/terms.util';
 import { callAction } from '@/shared/actions/call-action.util';
 import { acceptTermsAction } from '@/modules/profiles/presentation';
@@ -36,7 +37,7 @@ export const AcceptTerms = () => {
         // Misma regla que el middleware y el callback: si acá se mirara solo
         // terms_accepted_at, un usuario con versión vieja quedaría en loop.
         if (hasAcceptedCurrentTerms(user)) {
-          globalThis.location.assign(PagesUrls.HOME);
+          globalThis.location.assign(getCurrentRedirectPath());
           return;
         }
       } catch {
@@ -88,7 +89,7 @@ export const AcceptTerms = () => {
         throw refreshError;
       }
 
-      globalThis.location.assign(PagesUrls.HOME);
+      globalThis.location.assign(getCurrentRedirectPath());
     } catch {
       toast.error('Error al aceptar términos', {
         description: 'Hubo un problema al guardar tu aceptación. Inténtalo de nuevo.',

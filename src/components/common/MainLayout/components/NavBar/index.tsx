@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { usePathname } from 'next/navigation';
 import {
   Home,
   Building2,
@@ -15,6 +16,7 @@ import {
 } from 'lucide-react';
 import { PagesUrls } from '@/enums';
 import { Logo } from './components/Logo';
+import { withRedirectTo } from '@/shared/auth/redirect-path.util';
 import { useNavBar } from './hooks';
 import {
   DropdownMenu,
@@ -27,6 +29,7 @@ import { ThemeToggle } from '@/components/common/ThemeToggle';
 
 export const NavBar = () => {
   const { isAuthenticated, opacity, signOut, sharedStyles, isOpen, setIsOpen } = useNavBar();
+  const pathname = usePathname();
 
   return (
     <nav
@@ -120,7 +123,7 @@ export const NavBar = () => {
                   </>
                 ) : (
                   <NavBarItem
-                    pageUrl={PagesUrls.LOGIN}
+                    pageUrl={withRedirectTo(PagesUrls.LOGIN, pathname)}
                     icon={UserRoundCog}
                     label="Iniciar sesión"
                     showInDesktop={true}

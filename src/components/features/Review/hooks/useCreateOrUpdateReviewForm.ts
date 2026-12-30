@@ -31,6 +31,8 @@ const getFailedImagesMessage = (count: number, action: 'subir' | 'eliminar') =>
 const countRejected = (results: PromiseSettledResult<unknown>[]) =>
   results.filter((result) => result.status === 'rejected').length;
 
+const ignoreShownError = () => null;
+
 export const useCreateOrUpdateReviewForm = (props: UseCreateOrUpdateReviewFormProps) => {
   const { defaultValues, isUpdate = false } = props;
   const { isAuthenticated } = useAuthContext();
@@ -144,10 +146,12 @@ export const useCreateOrUpdateReviewForm = (props: UseCreateOrUpdateReviewFormPr
     const response = await mutationUpdate({
       reviewId: defaultValues.id,
       updateData: formData,
-    });
+    }).catch(ignoreShownError);
 
-    if (!response.success) {
+    if (!response?.success) {
       toast.dismiss(loadingToast);
+
+      if (!response) return false;
 
       toast.error('Error inesperado', {
         description: response.message,
@@ -190,10 +194,12 @@ export const useCreateOrUpdateReviewForm = (props: UseCreateOrUpdateReviewFormPr
     selectedImages: File[],
     loadingToast: string | number
   ) => {
-    const response = await mutationCreate(formData);
+    const response = await mutationCreate(formData).catch(ignoreShownError);
 
-    if (!response.success || !response.data?.id) {
+    if (!response?.success || !response.data?.id) {
       toast.dismiss(loadingToast);
+
+      if (!response) return false;
 
       toast.error('Error inesperado', {
         description: response.message || 'No se pudo crear la reseña. Inténtalo de nuevo.',
@@ -263,8 +269,11 @@ export const useCreateOrUpdateReviewForm = (props: UseCreateOrUpdateReviewFormPr
 
       isSaved = await handleCreateReview(data, selectedImages, loadingToast);
     } catch {
-      // useAuthMutation ya mostró el motivo.
       toast.dismiss(loadingToast);
+
+      toast.error('Error inesperado', {
+        description: 'Algo falló al guardar tu reseña. Revisá si se guardó antes de reintentar.',
+      });
     } finally {
       // Si se guardó, sigue bloqueado hasta que la navegación desmonte el formulario.
       if (!isSaved) {

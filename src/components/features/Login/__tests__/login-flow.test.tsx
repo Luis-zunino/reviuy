@@ -58,7 +58,7 @@ describe('Login flow', () => {
       expect(signInWithEmailServerMock).toHaveBeenCalledTimes(1);
     });
 
-    expect(signInWithEmailServerMock).toHaveBeenCalledWith('test@example.com');
+    expect(signInWithEmailServerMock).toHaveBeenCalledWith('test@example.com', '/home');
 
     const toastSuccess = vi.mocked((await import('sonner')).toast.success);
     await waitFor(() => {

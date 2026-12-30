@@ -24,7 +24,7 @@
 
 1. `/login` → escribir email → enviar.
 2. ✅ Toast: *"¡Revisá tu correo! Te enviamos un enlace mágico"* — sin botón de cooldown visible.
-3. Inbucket → abrir el mail → clickear el magic link.
+3. Inbucket → abrir el mail → clickear el magic link → "Entrar".
 4. 🔥 Verificar URL destino del mail: `http://localhost:3000/auth/callback?...` — **nunca** dominio de prod ni `*.vercel.app` (regresión #1 del PR).
 5. ✅ Aterrizar en `/` (o `/auth/accept-terms` si es la primera vez — ver §3).
 6. ✅ Navbar con links de perfil; cookie `sb-127-auth-token` creada.
@@ -68,12 +68,12 @@
 
 | # | Caso | Resultado esperado |
 |---|---|---|
-| L11 | Link abierto en un navegador/distinto device (PKCE) | exchange falla por mismatch de `code_verifier` → toast error → `/login` |
+| L11 | Link abierto en otro navegador o dispositivo | `/auth/confirm` (sin el token en la URL) → "Entrar" → sesión iniciada en ese dispositivo |
 | L12 | Link reutilizado (OTP de un solo uso) | 2ndo uso rechazado → error en callback |
-| L13 | Link expirado | idem L11 |
+| L13 | Link expirado | "El enlace venció o ya fue usado" + opción de pedir otro |
 | L14 | Abrir `/auth/callback` sin params | error → `/login` (no crash) |
 | L15 | Login con `?redirectTo=/profile` | tras el callback aterriza en `/profile`, no en `/` |
-| L16 | `?redirectTo=https://evil.com` (open redirect) | no debe navegar fuera del dominio — ⏳ verificar el guard de `PagesUrls` |
+| L16 | `?redirectTo=https://evil.com` (open redirect) | va a la home: `getSafeRedirectPath` solo acepta rutas internas |
 | L17 | `CURRENT_TERMS_VERSION` bump entre dos logins | usuario vuelve al gate (equivalente a primer ingreso) |
 | L18 | Error de red durante el callback | toast genérico + regreso a `/login` (no queda colgado en "Procesando…") |
 | L19 | 2 clicks/aperturas del mismo link | uno completa el login; el resto, con sesión ya activa, termina normal |
@@ -127,5 +127,5 @@
 - Rate limits de auth: `src/lib/redis/rate-limit.ts` (`auth_email` 5/min, `auth_oauth` 10/min, `accept-terms` scope `write`)
 - Versiones de términos: `src/shared/auth/terms.util.ts` — única comparación válida (app_metadata + fallback legacy)
 - UI: `src/components/features/Login/`, `src/components/features/AcceptTerms/AcceptTerms.tsx`, `src/components/providers/AuthProvider.tsx`
-- Callback: `src/app/auth/callback/page.tsx`
+- Callback: `src/app/auth/callback/route.ts`
 - Local config: `supabase/config.toml` (Inbucket `:90`, redirects `:122`, `email_sent=2` `:150`)
