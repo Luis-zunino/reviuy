@@ -3,13 +3,11 @@ import { buildSiteUrl } from '@/lib/site-url';
 
 const mockSignInWithOtp = vi.fn();
 const mockSignInWithOAuth = vi.fn();
-const mockSignOut = vi.fn();
 
 const mockSupabase = {
   auth: {
     signInWithOtp: mockSignInWithOtp,
     signInWithOAuth: mockSignInWithOAuth,
-    signOut: mockSignOut,
   },
 };
 
@@ -207,41 +205,6 @@ describe('signInWithGoogleServer', () => {
     const { signInWithGoogleServer } = await import('../auth-server-actions');
 
     await expect(signInWithGoogleServer()).rejects.toThrow('OAuth provider error');
-  });
-});
-
-describe('signOutServer', () => {
-  beforeEach(() => {
-    vi.clearAllMocks();
-  });
-
-  it('calls supabase.auth.signOut', async () => {
-    mockSignOut.mockResolvedValue({ error: null });
-
-    const { signOutServer } = await import('../auth-server-actions');
-
-    await signOutServer();
-
-    expect(mockSignOut).toHaveBeenCalledTimes(1);
-  });
-
-  it('returns { success: true } on success', async () => {
-    mockSignOut.mockResolvedValue({ error: null });
-
-    const { signOutServer } = await import('../auth-server-actions');
-
-    const result = await signOutServer();
-
-    expect(result).toEqual({ success: true });
-  });
-
-  it('throws when Supabase returns an error', async () => {
-    const supabaseError = new Error('Session not found');
-    mockSignOut.mockResolvedValue({ error: supabaseError });
-
-    const { signOutServer } = await import('../auth-server-actions');
-
-    await expect(signOutServer()).rejects.toThrow('Session not found');
   });
 });
 

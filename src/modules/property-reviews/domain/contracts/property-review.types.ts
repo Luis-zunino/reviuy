@@ -5,9 +5,6 @@ import type { Database } from '@/types/supabase';
 // Tabla reviews
 export type Review = Database['public']['Tables']['reviews']['Row'];
 export type ReviewRoom = Database['public']['Tables']['review_rooms']['Row'];
-export type ReviewWithVotes = Database['public']['Views']['reviews_with_votes_public']['Row'];
-export type ReviewUpdate = Database['public']['Tables']['reviews']['Update'];
-export type ReviewRoomUpdate = Database['public']['Tables']['review_rooms']['Update'];
 export type ReviewWriteResponse = Omit<Review, 'user_id' | 'deleted_at'> & {
   review_rooms?: ReviewRoom[];
 };
@@ -131,10 +128,6 @@ export interface GetReviewByIdInput {
 
 export type GetReviewByIdOutput = ReviewPublicWithRelations | null;
 
-export interface GetReviewsByUserIdInput {
-  userId?: string;
-}
-
 export type GetReviewsByUserIdOutput = ReviewWithVotesPublic[] | null;
 
 export interface GetReviewsByRealEstateIdInput {
@@ -145,10 +138,6 @@ export type GetReviewsByRealEstateIdOutput = ReviewWithVotesPublic[];
 
 export interface GetUserReviewVoteInput {
   reviewId: string;
-}
-
-export interface UserReviewVote {
-  vote_type: VoteType | null;
 }
 
 export type GetUserReviewVoteOutput = VoteType | null;
@@ -230,9 +219,3 @@ export interface DeleteReviewImageResult {
   message: string;
   error?: string;
 }
-
-export interface GetReviewImagesInput {
-  reviewId: string;
-}
-
-export type GetReviewImagesOutput = ReviewImage[];

@@ -97,7 +97,6 @@ export const formReviewSchema = z.object({
 });
 
 export type FormReviewSchema = z.input<typeof formReviewSchema>;
-export type ReviewRoomSchema = z.infer<typeof formReviewRoomSchema>;
 
 // Schema para validar datos después de formatDataToBackend (con latitude/longitude como números)
 export const backendReviewSchema = z.object({
@@ -130,5 +129,3 @@ export const backendReviewSchema = z.object({
     )
     .optional(),
 });
-
-export type BackendReviewSchema = z.infer<typeof backendReviewSchema>;

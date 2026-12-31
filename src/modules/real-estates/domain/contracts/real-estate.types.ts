@@ -1,12 +1,8 @@
 import type { VoteType } from '@/types/vote-type';
 import type { Database } from '@/types/supabase';
-
-export type RealEstateReviewInsert = Database['public']['Tables']['real_estate_reviews']['Insert'];
 export type RealEstate = Database['public']['Tables']['real_estates']['Row'];
 export type RealEstateReview = Database['public']['Tables']['real_estate_reviews']['Row'];
 export type RealEstateWitheVotes = Database['public']['Views']['real_estates_public']['Row'];
-export type RealEstateReviewWithVotes =
-  Database['public']['Views']['real_estate_reviews_with_votes_public']['Row'];
 /**
  * Proyección pública sin el indicador de ownership que los repositorios no seleccionan.
  */

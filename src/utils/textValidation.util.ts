@@ -131,27 +131,6 @@ export class TextValidator {
   hasContactData(text: string): boolean {
     return this.hasPhoneNumber(text) || this.hasDocumentNumber(text) || this.hasEmail(text);
   }
-
-  /**
-   * Limpia el texto censurando las malas palabras
-   */
-  clean(text: string): string {
-    return this.filter.clean(text);
-  }
-
-  /**
-   * Agrega palabras personalizadas al filtro
-   */
-  addWords(...words: string[]): void {
-    this.filter.addWords(...words);
-  }
-
-  /**
-   * Remueve palabras del filtro (por si alguna palabra está mal marcada)
-   */
-  removeWords(...words: string[]): void {
-    this.filter.removeWords(...words);
-  }
 }
 
 // Instancia singleton para usar en toda la app
@@ -162,11 +141,4 @@ export const textValidator = new TextValidator();
  */
 export const validateText = (text: string): TextValidationResult => {
   return textValidator.validate(text);
-};
-
-/**
- * Función helper para limpiar texto
- */
-export const cleanText = (text: string): string => {
-  return textValidator.clean(text);
 };

@@ -13,4 +13,3 @@ export const createRealEstateReviewSchema = formRealEstateSchema.extend({
 });
 
 export type FormRealEstateSchema = z.infer<typeof formRealEstateSchema>;
-export type CreateRealEstateReviewSchema = z.infer<typeof createRealEstateReviewSchema>;

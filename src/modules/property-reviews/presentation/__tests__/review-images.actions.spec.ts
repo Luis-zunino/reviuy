@@ -7,7 +7,6 @@ vi.mock('@/shared/auth/create-server-action-deps.util', () => ({
 const mockUpload = vi.hoisted(() => vi.fn());
 const mockGetUploadTarget = vi.hoisted(() => vi.fn());
 const mockDelete = vi.hoisted(() => vi.fn());
-const mockGetByReviewId = vi.hoisted(() => vi.fn());
 
 vi.mock('../../infrastructure/repositories/supabase-review-image.repository', () => {
   function SupabaseReviewImageRepository() {
@@ -15,7 +14,6 @@ vi.mock('../../infrastructure/repositories/supabase-review-image.repository', ()
       getUploadTarget: mockGetUploadTarget,
       upload: mockUpload,
       delete: mockDelete,
-      getByReviewId: mockGetByReviewId,
     };
   }
   return { SupabaseReviewImageRepository };
@@ -28,11 +26,7 @@ vi.mock('@/lib/storage', () => ({
 }));
 
 import { createServerActionDeps } from '@/shared/auth/create-server-action-deps.util';
-import {
-  uploadReviewImageAction,
-  deleteReviewImageAction,
-  getReviewImagesAction,
-} from '../review-images.actions';
+import { uploadReviewImageAction, deleteReviewImageAction } from '../review-images.actions';
 
 const mockDeps = (overrides = {}) => ({
   supabase: {
@@ -239,37 +233,5 @@ describe('deleteReviewImageAction', () => {
       'Debés iniciar sesión para eliminar imágenes.'
     );
     expect(mockDelete).not.toHaveBeenCalled();
-  });
-});
-
-describe('getReviewImagesAction', () => {
-  beforeEach(() => {
-    vi.clearAllMocks();
-    (createServerActionDeps as unknown as ReturnType<typeof vi.fn>).mockResolvedValue(mockDeps());
-    mockGetByReviewId.mockResolvedValue([
-      { id: 'img-1', url: 'https://images.example.com/1.webp' },
-    ]);
-  });
-
-  it('gets images when authenticated', async () => {
-    const result = await getReviewImagesAction('review-1');
-
-    expect(result).toEqual([{ id: 'img-1', url: 'https://images.example.com/1.webp' }]);
-    expect(mockGetByReviewId).toHaveBeenCalledWith({ reviewId: 'review-1' });
-  });
-
-  it('throws UNAUTHORIZED when no user', async () => {
-    (createServerActionDeps as unknown as ReturnType<typeof vi.fn>).mockResolvedValue(
-      mockDeps({
-        supabase: {
-          auth: { getUser: vi.fn().mockResolvedValue({ data: { user: null }, error: null }) },
-        },
-      })
-    );
-
-    await expect(getReviewImagesAction('review-1')).rejects.toThrow(
-      'Debés iniciar sesión para ver imágenes.'
-    );
-    expect(mockGetByReviewId).not.toHaveBeenCalled();
   });
 });

@@ -66,15 +66,3 @@ export async function signInWithGoogleServer(): Promise<{ url: string }> {
 
   return { url: data.url };
 }
-
-export async function signOutServer(): Promise<{ success: boolean }> {
-  const supabase = await createSupabaseServerClient();
-
-  const { error } = await supabase.auth.signOut();
-
-  if (error) {
-    throw error;
-  }
-
-  return { success: true };
-}
