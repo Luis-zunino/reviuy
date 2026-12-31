@@ -1,84 +1,28 @@
 'use client';
 
 import { LazyMotion, m, domAnimation, Variants } from 'framer-motion';
-import { MapPin, Star, MessageSquareText, ArrowRight, Users } from 'lucide-react';
+import { MapPin, Star, MessageSquareText, ArrowRight } from 'lucide-react';
+import { StarRatingDisplay } from '@/components/common/StarRating';
+import { Badge } from '@/components/ui/badge';
+import { buttonVariants } from '@/components/ui/button';
 import { manrope, playfair } from '@/constants/fonts.constant';
 import { cn } from '@/lib/utils/cn';
 import Link from 'next/link';
+import { PagesUrls } from '@/enums';
+import type { TopReviewZone } from '@/modules/property-reviews/domain';
+import type { ReviewedZonesProps } from '../../types';
 
-/**
- * Zonas más comentadas - Reemplaza el viejo carrusel de edificios
- * En lugar de mostrar "propiedades destacadas" (marketplace),
- * muestra zonas geográficas con métricas de reseñas (review platform).
- */
-const zones = [
-  {
-    name: 'Pocitos',
-    region: 'Montevideo',
-    reviewCount: 342,
-    avgRating: 4.2,
-    tenantCount: 890,
-    topComment: 'Uno de los barrios con mejor iluminación y más servicios',
-    color:
-      'from-reviuy-gray-100/50 to-reviuy-gray-50/30 dark:from-reviuy-gray-700/30 dark:to-reviuy-gray-800/20',
-    borderColor: 'border-reviuy-gray-300/50 dark:border-reviuy-gray-600/30',
-  },
-  {
-    name: 'Cordón',
-    region: 'Montevideo',
-    reviewCount: 218,
-    avgRating: 3.9,
-    tenantCount: 567,
-    topComment: 'Buena conexión de transporte, edificios con historia',
-    color:
-      'from-reviuy-gray-50/50 to-reviuy-gray-100/30 dark:from-reviuy-gray-800/20 dark:to-reviuy-gray-900/30',
-    borderColor: 'border-reviuy-gray-200/50 dark:border-reviuy-gray-700/30',
-  },
-  {
-    name: 'Punta Carretas',
-    region: 'Montevideo',
-    reviewCount: 189,
-    avgRating: 4.5,
-    tenantCount: 423,
-    topComment: 'Zona residencial tranquila, ideal para familias',
-    color:
-      'from-reviuy-gray-50/40 to-reviuy-gray-100/30 dark:from-reviuy-gray-800/20 dark:to-reviuy-gray-900/20',
-    borderColor: 'border-reviuy-gray-200/40 dark:border-reviuy-gray-700/30',
-  },
-  {
-    name: 'Centro',
-    region: 'Montevideo',
-    reviewCount: 267,
-    avgRating: 3.6,
-    tenantCount: 712,
-    topComment: 'Todo cerca, pero puede ser ruidoso según la cuadra',
-    color:
-      'from-reviuy-gray-50/30 to-reviuy-gray-100/20 dark:from-reviuy-gray-800/20 dark:to-reviuy-gray-900/20',
-    borderColor: 'border-reviuy-gray-200/40 dark:border-reviuy-gray-700/30',
-  },
-  {
-    name: 'Malvín',
-    region: 'Montevideo',
-    reviewCount: 156,
-    avgRating: 4.1,
-    tenantCount: 398,
-    topComment: 'Playa cerca, barrio tranquilo y buena comunidad',
-    color:
-      'from-reviuy-gray-100/40 to-reviuy-gray-50/20 dark:from-reviuy-gray-700/20 dark:to-reviuy-gray-800/20',
-    borderColor: 'border-reviuy-gray-300/40 dark:border-reviuy-gray-600/30',
-  },
-  {
-    name: 'Carrasco',
-    region: 'Montevideo',
-    reviewCount: 134,
-    avgRating: 4.4,
-    tenantCount: 312,
-    topComment: 'Barrio premium, edificios cuidados y buena seguridad',
-    color:
-      'from-reviuy-gray-50/30 to-reviuy-gray-100/30 dark:from-reviuy-gray-800/20 dark:to-reviuy-gray-900/30',
-    borderColor: 'border-reviuy-gray-200/40 dark:border-reviuy-gray-700/30',
-  },
+const cardStyles = [
+  'from-reviuy-gray-100/50 to-reviuy-gray-50/30 border-reviuy-gray-300/50 dark:border-reviuy-gray-600/30',
+  'from-reviuy-gray-50/50 to-reviuy-gray-100/30 dark:from-reviuy-gray-800/20 dark:to-reviuy-gray-900/30 border-reviuy-gray-200/50 dark:border-reviuy-gray-700/30',
 ];
+
+const formatReviewCount = (count: number) => `${count} ${count === 1 ? 'reseña' : 'reseñas'}`;
+
+const ratingFormat = new Intl.NumberFormat('es-UY', {
+  minimumFractionDigits: 1,
+  maximumFractionDigits: 1,
+});
 
 const containerVariants = {
   hidden: { opacity: 0 },
@@ -97,11 +41,99 @@ const cardVariants: Variants = {
   },
 };
 
+/** Barrio con más reseñas: tarjeta alta con la calificación en grande. */
+const LeadZoneCard = ({ zone }: { zone: TopReviewZone }) => (
+  <m.div
+    variants={cardVariants}
+    whileHover={{ y: -4, transition: { duration: 0.2 } }}
+    className={cn(
+      'group relative flex flex-col rounded-2xl border bg-linear-to-br p-6 shadow-sm transition-all duration-300 hover:shadow-lg sm:col-span-2 lg:col-span-1 lg:row-span-2',
+      cardStyles[0]
+    )}
+  >
+    {zone.avgZoneRating !== null && (
+      <div className="mb-4 flex items-center gap-2">
+        <span className={`${playfair.className} text-5xl font-bold text-foreground`}>
+          {ratingFormat.format(zone.avgZoneRating)}
+        </span>
+        <div className="flex flex-col">
+          <StarRatingDisplay rating={zone.avgZoneRating} showLabel={false} />
+          <span className={`${manrope.className} text-xs text-muted-foreground`}>
+            calificación de la zona
+          </span>
+        </div>
+      </div>
+    )}
+
+    <h3 className={`${manrope.className} mb-1 text-xl font-bold text-foreground`}>{zone.name}</h3>
+    <p
+      className={`${manrope.className} mb-4 flex items-center gap-1 text-sm text-muted-foreground`}
+    >
+      <MapPin className="size-3.5" />
+      {zone.region}
+    </p>
+
+    <span
+      className={`${manrope.className} mb-4 flex items-center gap-1.5 text-sm font-medium text-foreground`}
+    >
+      <MessageSquareText className="size-4 text-reviuy-gray-500" />
+      {formatReviewCount(zone.reviewCount)}
+    </span>
+
+    <div className="mt-auto rounded-xl border border-reviuy-gray-200/40 dark:border-reviuy-gray-700/30 bg-white/40 dark:bg-reviuy-gray-800/40 px-4 py-3 backdrop-blur-sm">
+      <p className={`${manrope.className} text-sm italic leading-relaxed text-muted-foreground`}>
+        &ldquo;{zone.latestReviewTitle}&rdquo;
+      </p>
+    </div>
+  </m.div>
+);
+
+const ZoneCard = ({ zone }: { zone: TopReviewZone }) => (
+  <m.div
+    variants={cardVariants}
+    whileHover={{ y: -4, transition: { duration: 0.2 } }}
+    className={cn(
+      'group relative flex flex-col rounded-2xl border bg-linear-to-br p-5 shadow-sm transition-all duration-300 hover:shadow-lg',
+      cardStyles[1]
+    )}
+  >
+    <div className="mb-3 flex items-center justify-between">
+      <div>
+        <h3 className={`${manrope.className} text-base font-bold text-foreground`}>{zone.name}</h3>
+        <p className={`${manrope.className} flex items-center gap-1 text-xs text-muted-foreground`}>
+          <MapPin className="size-3" />
+          {zone.region}
+        </p>
+      </div>
+      {zone.avgZoneRating !== null && (
+        <Badge variant="secondary" className="rounded-full px-2.5 py-1">
+          <Star className="fill-reviuy-gray-500 text-reviuy-gray-500" aria-hidden="true" />
+          <span className="sr-only">Calificación de la zona:</span>
+          <span className={`${manrope.className} text-sm font-bold text-foreground`}>
+            {ratingFormat.format(zone.avgZoneRating)}
+          </span>
+        </Badge>
+      )}
+    </div>
+
+    <span className="mb-3 flex items-center gap-1 text-xs text-muted-foreground">
+      <MessageSquareText className="size-3.5" />
+      {formatReviewCount(zone.reviewCount)}
+    </span>
+
+    <p
+      className={`${manrope.className} text-sm italic leading-relaxed text-muted-foreground line-clamp-2`}
+    >
+      &ldquo;{zone.latestReviewTitle}&rdquo;
+    </p>
+  </m.div>
+);
+
 /**
- * ReviewedZones - Muestra las zonas más comentadas
+ * ReviewedZones - Barrios con más reseñas, con la última reseña de cada uno
  * Enfocado en opiniones y métricas de reseñas, no en propiedades
  */
-export const ReviewedZones = () => {
+export const ReviewedZones = ({ zones: [leadZone, ...otherZones] }: ReviewedZonesProps) => {
   return (
     <LazyMotion features={domAnimation}>
       <section className="py-16 md:py-24">
@@ -127,7 +159,7 @@ export const ReviewedZones = () => {
               </p>
             </div>
             <Link
-              href="/explorar"
+              href={PagesUrls.EXPLORE_REVIEWS}
               className={cn(
                 manrope.className,
                 'group hidden items-center gap-2 text-sm font-semibold text-foreground transition-colors hover:text-foreground/70 md:inline-flex'
@@ -146,129 +178,9 @@ export const ReviewedZones = () => {
             viewport={{ once: true, margin: '-50px' }}
             className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3"
           >
-            {/* Primer card más grande - doble columna en lg */}
-            <m.div
-              variants={cardVariants}
-              whileHover={{ y: -4, transition: { duration: 0.2 } }}
-              className={cn(
-                'group relative flex flex-col rounded-2xl border bg-linear-to-br p-6 shadow-sm transition-all duration-300 hover:shadow-lg sm:col-span-2 lg:col-span-1 lg:row-span-2',
-                zones[0].color,
-                zones[0].borderColor
-              )}
-            >
-              {/* Rating grande */}
-              <div className="mb-4 flex items-center gap-2">
-                <span className={`${playfair.className} text-5xl font-bold text-foreground`}>
-                  {zones[0].avgRating}
-                </span>
-                <div className="flex flex-col">
-                  <div className="flex items-center gap-0.5">
-                    {Array.from({ length: 5 }).map((_, i) => (
-                      <Star
-                        key={i}
-                        className={cn(
-                          'size-3.5',
-                          i < Math.round(zones[0].avgRating)
-                            ? 'fill-reviuy-gray-500 text-reviuy-gray-500'
-                            : 'fill-reviuy-gray-200 dark:fill-reviuy-gray-600 text-reviuy-gray-200 dark:text-reviuy-gray-600'
-                        )}
-                      />
-                    ))}
-                  </div>
-                  <span className={`${manrope.className} text-xs text-muted-foreground`}>
-                    calificación general
-                  </span>
-                </div>
-              </div>
-
-              <h3 className={`${manrope.className} mb-1 text-xl font-bold text-foreground`}>
-                {zones[0].name}
-              </h3>
-              <p
-                className={`${manrope.className} mb-4 flex items-center gap-1 text-sm text-muted-foreground`}
-              >
-                <MapPin className="size-3.5" />
-                {zones[0].region}
-              </p>
-
-              {/* Stats */}
-              <div className="mb-4 flex items-center gap-4">
-                <span
-                  className={`${manrope.className} flex items-center gap-1.5 text-sm font-medium text-foreground`}
-                >
-                  <MessageSquareText className="size-4 text-reviuy-gray-500" />
-                  {zones[0].reviewCount} reseñas
-                </span>
-                <span
-                  className={`${manrope.className} flex items-center gap-1.5 text-sm font-medium text-foreground`}
-                >
-                  <Users className="size-4 text-reviuy-gray-500" />
-                  {zones[0].tenantCount} inquilinos
-                </span>
-              </div>
-
-              {/* Quote */}
-              <div className="mt-auto rounded-xl border border-reviuy-gray-200/40 dark:border-reviuy-gray-700/30 bg-white/40 dark:bg-reviuy-gray-800/40 px-4 py-3 backdrop-blur-sm">
-                <p
-                  className={`${manrope.className} text-sm italic leading-relaxed text-muted-foreground`}
-                >
-                  &ldquo;{zones[0].topComment}&rdquo;
-                </p>
-              </div>
-            </m.div>
-
-            {/* Cards regulares */}
-            {zones.slice(1).map((zone) => (
-              <m.div
-                key={zone.name}
-                variants={cardVariants}
-                whileHover={{ y: -4, transition: { duration: 0.2 } }}
-                className={cn(
-                  'group relative flex flex-col rounded-2xl border bg-linear-to-br p-5 shadow-sm transition-all duration-300 hover:shadow-lg',
-                  zone.color,
-                  zone.borderColor
-                )}
-              >
-                <div className="mb-3 flex items-center justify-between">
-                  <div>
-                    <h3 className={`${manrope.className} text-base font-bold text-foreground`}>
-                      {zone.name}
-                    </h3>
-                    <p
-                      className={`${manrope.className} flex items-center gap-1 text-xs text-muted-foreground`}
-                    >
-                      <MapPin className="size-3" />
-                      {zone.region}
-                    </p>
-                  </div>
-                  {/* Rating badge */}
-                  <div className="flex items-center gap-1 rounded-full bg-white/60 dark:bg-reviuy-gray-800/60 px-2.5 py-1 shadow-xs backdrop-blur-sm">
-                    <Star className="size-3 fill-reviuy-gray-500 text-reviuy-gray-500" />
-                    <span className={`${manrope.className} text-sm font-bold text-foreground`}>
-                      {zone.avgRating}
-                    </span>
-                  </div>
-                </div>
-
-                {/* Stats row */}
-                <div className="mb-3 flex items-center gap-3 text-xs text-muted-foreground">
-                  <span className="flex items-center gap-1">
-                    <MessageSquareText className="size-3.5" />
-                    {zone.reviewCount} reseñas
-                  </span>
-                  <span className="flex items-center gap-1">
-                    <Users className="size-3.5" />
-                    {zone.tenantCount} inquilinos
-                  </span>
-                </div>
-
-                {/* Top comment */}
-                <p
-                  className={`${manrope.className} text-sm italic leading-relaxed text-muted-foreground line-clamp-2`}
-                >
-                  &ldquo;{zone.topComment}&rdquo;
-                </p>
-              </m.div>
+            <LeadZoneCard zone={leadZone} />
+            {otherZones.map((zone) => (
+              <ZoneCard key={`${zone.name}-${zone.region}`} zone={zone} />
             ))}
           </m.div>
 
@@ -281,11 +193,8 @@ export const ReviewedZones = () => {
             className="mt-8 flex justify-center md:hidden"
           >
             <Link
-              href="/explorar"
-              className={cn(
-                manrope.className,
-                'group inline-flex items-center gap-2 rounded-xl border border-reviuy-gray-300 dark:border-reviuy-gray-600 bg-white dark:bg-reviuy-gray-800 px-5 py-2.5 text-sm font-semibold text-foreground shadow-sm transition-all hover:shadow-md'
-              )}
+              href={PagesUrls.EXPLORE_REVIEWS}
+              className={cn(buttonVariants({ variant: 'outline' }), manrope.className, 'group')}
             >
               Explorar todas las zonas
               <ArrowRight className="size-4 transition-transform duration-200 group-hover:translate-x-1" />

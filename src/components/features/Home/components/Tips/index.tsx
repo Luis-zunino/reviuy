@@ -2,6 +2,7 @@
 
 import { LazyMotion, m, domAnimation, Variants } from 'framer-motion';
 import { PagesUrls } from '@/enums';
+import { buttonVariants } from '@/components/ui/button';
 import { manrope, playfair } from '@/constants/fonts.constant';
 import { cn } from '@/lib/utils/cn';
 import { tips } from '@/modules/content/data';
@@ -78,8 +79,9 @@ export const Tips = () => {
               <Link
                 href={PagesUrls.TIPS}
                 className={cn(
+                  buttonVariants({ variant: 'outline', size: 'sm' }),
                   manrope.className,
-                  'group hidden items-center gap-2 rounded-full border border-reviuy-gray-300 dark:border-reviuy-gray-600 dark:bg-reviuy-gray-800 px-4 py-2 text-sm font-semibold text-foreground shadow-sm transition-all hover:border-reviuy-gray-400 dark:hover:border-reviuy-gray-500 hover:shadow-md md:inline-flex'
+                  'group hidden rounded-full md:inline-flex'
                 )}
               >
                 <ShieldCheck className="size-4" />
@@ -143,8 +145,9 @@ export const Tips = () => {
               <Link
                 href={PagesUrls.TIPS}
                 className={cn(
+                  buttonVariants({ variant: 'outline', size: 'sm' }),
                   manrope.className,
-                  'group inline-flex items-center gap-2 rounded-full border border-reviuy-gray-300 dark:border-reviuy-gray-600 dark:bg-reviuy-gray-800 px-4 py-2 text-sm font-semibold text-foreground shadow-sm'
+                  'rounded-full'
                 )}
               >
                 <ShieldCheck className="size-4" />

@@ -1,5 +1,9 @@
 import { Home } from '@/components/features/Home';
 import { generatePageMetadata } from '@/lib/metadata';
+import { getHomeHighlights } from '@/modules/property-reviews/presentation/getHomeHighlights.server';
+
+// La home se sirve cacheada; los datos se actualizan como mucho cada 5 minutos.
+export const revalidate = 300;
 
 export const metadata = generatePageMetadata({
   title: 'Inicio | ReviUy',
@@ -7,8 +11,8 @@ export const metadata = generatePageMetadata({
   path: '/',
 });
 
-const RootPage = () => {
-  return <Home />;
+const RootPage = async () => {
+  return <Home highlights={await getHomeHighlights()} />;
 };
 
 export default RootPage;

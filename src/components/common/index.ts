@@ -7,6 +7,7 @@ export { Breadcrumbs } from './Breadcrumbs';
 export { LazyMapComponent } from './MapComponent/index';
 export { FeedBackBadge } from './FeedBackBadge';
 export { ReviewCard } from './ReviewCard';
+export { ReviewExcerptCard } from './ReviewExcerptCard';
 export { DeleteReviewDialog } from './DeleteReviewDialog';
 export { DeleteReviewButton } from './DeleteReviewButton';
 export { DeleteRealEstateReviewButton } from './DeleteRealEstateReviewButton';

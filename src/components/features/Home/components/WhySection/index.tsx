@@ -2,6 +2,7 @@
 
 import { LazyMotion, m, domAnimation, Variants } from 'framer-motion';
 import { Search, Star, Users, ArrowRight } from 'lucide-react';
+import { buttonVariants } from '@/components/ui/button';
 import { manrope, playfair } from '@/constants/fonts.constant';
 import { cn } from '@/lib/utils/cn';
 import Link from 'next/link';
@@ -145,8 +146,9 @@ export const WhySection = () => {
               <Link
                 href={PagesUrls.REVIEW_CREATE}
                 className={cn(
+                  buttonVariants(),
                   manrope.className,
-                  'group inline-flex items-center gap-2 rounded-xl bg-foreground text-background px-6 py-3 text-sm font-semibold shadow-sm transition-all duration-200 hover:bg-foreground/90 hover:shadow-md'
+                  'group hover:text-primary-foreground'
                 )}
               >
                 Escribi tu primera reseña
