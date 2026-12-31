@@ -32,7 +32,10 @@ overrides:
   cross-spawn: '>=7.1.1 <8'
   'ws@^8.0.0': '>=8.23.4 <9'
   'ws@^7.0.0': '>=7.5.16 <8'
-  glob: '>=15.0.14'
+  # Sentry's bundler plugin still uses glob 14's Ignore API (glob 15 breaks
+  # its sourcemap upload filter). Scoped so the vulnerable major isn't used
+  # elsewhere; the remaining glob 14 advisories are low/moderate and build-time only.
+  '@sentry/bundler-plugins>glob': '^14.0.9'
   # High advisories 2026-12 (GHSA-*): CPU/stack DoS via html-to-text (react-email)
   domutils: '>=4.1.0 <5'
   fast-uri: '>=3.1.9 <4'
