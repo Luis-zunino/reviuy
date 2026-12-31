@@ -1,74 +1,26 @@
+import { useReportDialog } from '@/components/common/ReportDialog/hooks';
+import { reportReviewReasons } from '@/constants/report-review-reasons.constant';
 import {
   useHasUserReportedRealEstateReview,
   useReportRealEstateReview,
 } from '@/modules/real-estates/presentation';
-import React, { useState } from 'react';
-import { validateText } from '@/utils/textValidation.util';
-import { toast } from 'sonner';
 import type { UseReportRealEstateReviewButtonProps } from './types';
-import { reportReviewReasons } from '@/constants/report-review-reasons.constant';
 
-export const useReportRealEstateReviewButton = (props: UseReportRealEstateReviewButtonProps) => {
-  const { review } = props;
-  const [isOpen, setIsOpen] = useState(false);
-  const [selectedReason, setSelectedReason] = useState('');
-  const [description, setDescription] = useState('');
-
+export const useReportRealEstateReviewButton = ({
+  review,
+}: UseReportRealEstateReviewButtonProps) => {
+  const reviewId = review?.id ?? '';
   const { mutateAsync, isPending } = useReportRealEstateReview();
-  const { data: hasReported } = useHasUserReportedRealEstateReview(review?.id ?? '');
-
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-
-    if (!selectedReason) {
-      return;
-    }
-
-    if (description.trim()) {
-      const validation = validateText(description);
-      if (!validation.isValid) {
-        toast.error(validation.message || 'El texto contiene contenido no permitido');
-        return;
-      }
-    }
-
-    if (!review?.id) return;
-    await mutateAsync(
-      {
-        review_id: review.id,
-        reason: selectedReason,
-        description: description.trim(),
-      },
-      {
-        onSuccess: ({ success, message, error }) => {
-          if (success) {
-            toast.success(message || 'Reporte enviado');
-            setIsOpen(false);
-            setSelectedReason('');
-            setDescription('');
-          } else {
-            toast.error(error || 'Error al enviar el reporte');
-          }
-        },
-      }
-    );
-  };
-
-  const handleCancel = () => {
-    setIsOpen(false);
-    setSelectedReason('');
-    setDescription('');
-  };
+  const { data: hasReported } = useHasUserReportedRealEstateReview(reviewId);
+  const dialog = useReportDialog({
+    sendReport: async (values, options) => {
+      if (!reviewId) return;
+      await mutateAsync({ review_id: reviewId, ...values }, options);
+    },
+  });
 
   return {
-    isOpen,
-    onOpenChange: setIsOpen,
-    onSubmit: handleSubmit,
-    selectedReason,
-    onReasonChange: setSelectedReason,
-    description,
-    onDescriptionChange: setDescription,
-    onCancel: handleCancel,
+    ...dialog,
     isPending,
     showReportedButton: !review?.is_mine,
     hasReported,
