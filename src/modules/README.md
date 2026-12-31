@@ -74,7 +74,7 @@ Migraciones ya consolidadas:
 
 - src/shared/auth/useAuthMutation.hook.ts como helper compartido para mutaciones autenticadas
 - src/modules/content/presentation/useSendContactMessage.hook.ts para contacto
-- src/modules/content/data/tips.mock.ts para tips y contenido estatico del dominio
+- src/modules/content/data/tips.data.ts para el listado de tips y tips.mock.ts para su contenido (solo servidor)
 - src/modules/real-estates/presentation/toggleFavoriteRealEstate.hook.ts y useInfiniteRealEstates.hook.ts
 - src/modules/property-reviews/presentation/useToggleFavoriteReview.hook.ts
 - src/constants/queryKeys.constants.ts para query keys compartidas entre modulos

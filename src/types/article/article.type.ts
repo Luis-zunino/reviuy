@@ -29,6 +29,7 @@ export interface Tip {
   readTime: string;
   content: ContentSection[];
 }
+export type TipSummary = Omit<Tip, 'content'>;
 
 export enum TipType {
   ARTICLE = 'article',

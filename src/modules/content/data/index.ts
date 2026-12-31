@@ -1,1 +1,1 @@
-export * from './tips.mock';
+export * from './tips.data';
