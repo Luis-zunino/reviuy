@@ -56,7 +56,9 @@ Reglas:
 
 - No autenticado en esta página → devuelto a `/login`.
 - Usuario que ya aceptó → redirigido directo a la home.
-- Si cambia la versión de términos (`CURRENT_TERMS_VERSION`), todos los usuarios vuelven a pasar por este gate en su próximo login.
+- Si cambia la versión de términos (`CURRENT_TERMS_VERSION`), todos los usuarios vuelven a pasar por este gate en su próxima navegación, aunque tengan la sesión abierta.
+- La pantalla permite cerrar sesión sin aceptar.
+- Detalle del control y del historial: [11-terminos-aceptacion.md](11-terminos-aceptacion.md).
 
 ## Cierre de sesión
 

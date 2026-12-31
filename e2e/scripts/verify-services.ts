@@ -1174,27 +1174,7 @@ async function main() {
     cleanupUserAId = userA.id;
     console.log(`[setup] Usuario A: ${userA.id} (${E2E_TEST_EMAIL})`);
 
-    const {
-      data: { users },
-    } = await adminClient.auth.admin.listUsers();
-    let userB = users?.find((u) => u.email === USER_B_EMAIL);
-    if (!userB) {
-      const { data, error } = await adminClient.auth.admin.createUser({
-        email: USER_B_EMAIL,
-        password: USER_B_PASSWORD,
-        email_confirm: true,
-        user_metadata: {
-          terms_accepted_at: new Date().toISOString(),
-          privacy_accepted_at: new Date().toISOString(),
-          terms_version: 'v1',
-        },
-      });
-      if (error) throw new Error(`createUser ${USER_B_EMAIL}: ${error.message}`);
-      userB = data.user ?? undefined;
-      console.log(`[setup] Usuario B creado: ${userB?.id}`);
-    } else {
-      console.log(`[setup] Usuario B reutilizado: ${userB.id}`);
-    }
+    const userB = await ensureTestUser({ email: USER_B_EMAIL, password: USER_B_PASSWORD });
     if (!userB) throw new Error(`No se pudo obtener/crear el usuario B (${USER_B_EMAIL})`);
     cleanupUserBId = userB.id;
 

@@ -1,4 +1,5 @@
 import { describe, expect, it, vi, beforeEach } from 'vitest';
+import { CURRENT_TERMS_VERSION } from '@/constants/legal-terms.constant';
 import {
   reportReviewAction,
   reportRealEstateAction,
@@ -6,6 +7,9 @@ import {
 } from '../report.actions';
 
 vi.mock('server-only', () => ({}));
+
+const ACCEPTED_USER = vi.hoisted(() => ({ id: 'user-1', app_metadata: { terms_version: '' } }));
+ACCEPTED_USER.app_metadata.terms_version = CURRENT_TERMS_VERSION;
 
 const mockUseCase = vi.hoisted(() =>
   vi.fn().mockResolvedValue({ success: true, message: 'Reporte enviado' })
@@ -16,7 +20,7 @@ const mockCreateServerActionDeps = vi.hoisted(() =>
   vi.fn().mockResolvedValue({
     supabase: {
       auth: {
-        getUser: vi.fn().mockResolvedValue({ data: { user: { id: 'user-1' } }, error: null }),
+        getUser: vi.fn().mockResolvedValue({ data: { user: ACCEPTED_USER }, error: null }),
       },
     },
     getCurrentUserId: mockGetCurrentUserId,
@@ -52,7 +56,7 @@ beforeEach(() => {
   mockCreateServerActionDeps.mockResolvedValue({
     supabase: {
       auth: {
-        getUser: vi.fn().mockResolvedValue({ data: { user: { id: 'user-1' } }, error: null }),
+        getUser: vi.fn().mockResolvedValue({ data: { user: ACCEPTED_USER }, error: null }),
       },
     },
     getCurrentUserId: mockGetCurrentUserId,
@@ -62,6 +66,25 @@ beforeEach(() => {
 });
 
 describe('reportReviewAction', () => {
+  it('sends the user to accept the terms instead of reporting', async () => {
+    mockCreateServerActionDeps.mockResolvedValue({
+      supabase: {
+        auth: {
+          getUser: vi
+            .fn()
+            .mockResolvedValue({ data: { user: { id: 'user-1', app_metadata: {} } }, error: null }),
+        },
+      },
+      getCurrentUserId: mockGetCurrentUserId,
+      rateLimit: mockRateLimit,
+    });
+
+    await expect(reportReviewAction({})).rejects.toMatchObject({
+      digest: expect.stringContaining('/auth/accept-terms'),
+    });
+    expect(mockUseCase).not.toHaveBeenCalled();
+  });
+
   it('returns success on valid input', async () => {
     const result = await reportReviewAction({
       review_id: '00000000-0000-0000-0000-000000000001',

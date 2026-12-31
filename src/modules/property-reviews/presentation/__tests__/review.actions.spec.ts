@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { CURRENT_TERMS_VERSION } from '@/constants/legal-terms.constant';
 
 vi.mock('@/shared/auth/create-server-action-deps.util', () => ({
   createServerActionDeps: vi.fn(),
@@ -24,7 +25,10 @@ import { createReviewAction, updateReviewAction, deleteReviewAction } from '../r
 const mockDeps = (overrides = {}) => ({
   supabase: {
     auth: {
-      getUser: vi.fn().mockResolvedValue({ data: { user: { id: 'user-1' } }, error: null }),
+      getUser: vi.fn().mockResolvedValue({
+        data: { user: { id: 'user-1', app_metadata: { terms_version: CURRENT_TERMS_VERSION } } },
+        error: null,
+      }),
     },
   },
   getCurrentUserId: vi.fn().mockResolvedValue('user-1'),

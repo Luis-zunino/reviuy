@@ -7,6 +7,7 @@ import {
 } from '../application';
 import { SupabaseRealEstateCommandRepository } from '../infrastructure';
 import { createServerActionDeps } from '@/shared/auth/create-server-action-deps.util';
+import { requireAcceptedTerms } from '@/shared/auth/require-accepted-terms.util';
 import { createError } from '@/lib/errors';
 
 export async function createRealEstateReviewAction(input: unknown) {
@@ -16,6 +17,7 @@ export async function createRealEstateReviewAction(input: unknown) {
     data: { user },
   } = await supabase.auth.getUser();
   if (!user) throw createError('UNAUTHORIZED', 'Debés iniciar sesión.');
+  requireAcceptedTerms(user);
 
   const createRealEstateReviewUseCase = createCreateRealEstateReviewUseCase({
     getCurrentUserId,
@@ -33,6 +35,7 @@ export async function updateRealEstateReviewAction(reviewId: string, updateData:
     data: { user },
   } = await supabase.auth.getUser();
   if (!user) throw createError('UNAUTHORIZED', 'Debés iniciar sesión.');
+  requireAcceptedTerms(user);
 
   const updateRealEstateReviewUseCase = createUpdateRealEstateReviewUseCase({
     getCurrentUserId,

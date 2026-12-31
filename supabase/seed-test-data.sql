@@ -39,6 +39,7 @@ begin
       email,
       encrypted_password,
       email_confirmed_at,
+      raw_app_meta_data,
       raw_user_meta_data,
       created_at,
       updated_at
@@ -48,6 +49,7 @@ begin
       v_email,
       extensions.crypt('LoadTestPass2024!', extensions.gen_salt('bf', 10)),
       now(),
+      jsonb_build_object('terms_version', public.current_terms_version()),
       jsonb_build_object('is_load_test_user', true),
       now(),
       now()

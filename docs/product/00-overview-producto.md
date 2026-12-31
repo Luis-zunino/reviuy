@@ -51,7 +51,6 @@ Estas son brechas visibles para el usuario hoy:
 - Algunos datos de la landing (reseñas destacadas, estadísticas, barrios más comentados) son contenido fijo de demostración, no datos reales.
 - No existe sección de garantías de alquiler (Anda, Porto, etc.); el inquilino no puede explorar ni reseñar proveedores de garantía desde la plataforma.
 - Los tips son contenido estático del equipo; los usuarios no pueden proponer, votar ni comentar nuevos tips.
-- La re-aceptación de términos solo se verifica en el login; un usuario con sesión activa no es forzado a aceptar versiones nuevas de los T&C ni se audita el consentimiento.
 
 ## Navegación global
 

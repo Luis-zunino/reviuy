@@ -1,6 +1,7 @@
 'use server';
 
 import { createServerActionDeps } from '@/shared/auth/create-server-action-deps.util';
+import { requireAcceptedTerms } from '@/shared/auth/require-accepted-terms.util';
 import { createError } from '@/lib/errors';
 import { SupabaseReviewImageRepository } from '../infrastructure/repositories/supabase-review-image.repository';
 import { processImageForUpload } from '@/lib/storage';
@@ -17,6 +18,7 @@ export async function uploadReviewImageAction(reviewId: string, formData: FormDa
     data: { user },
   } = await supabase.auth.getUser();
   if (!user) throw createError('UNAUTHORIZED', 'Debés iniciar sesión para subir imágenes.');
+  requireAcceptedTerms(user);
   const userId = user.id;
 
   await rateLimit(`upload_review_image:${userId}`, 'review_image');
