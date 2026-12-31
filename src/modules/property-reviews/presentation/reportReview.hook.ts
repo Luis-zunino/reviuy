@@ -1,3 +1,4 @@
+import { REVIEW_KEYS } from '@/constants/query-keys.constant';
 import { supabaseClient } from '@/lib/supabase/client';
 import {
   createHasUserReportedReviewQuery,
@@ -18,6 +19,7 @@ const hasUserReportedReview = createHasUserReportedReviewQuery({
 export const useReportReview = () => {
   return useAuthMutation({
     mutationFn: reportReviewAction,
+    invalidateQueryKeys: [[REVIEW_KEYS.hasUserReportedReview]],
   });
 };
 
@@ -26,7 +28,7 @@ export const useReportReview = () => {
  */
 export const useHasUserReportedReview = (reviewId: string) => {
   return useQuery({
-    queryKey: ['has-user-reported-review', reviewId],
+    queryKey: [REVIEW_KEYS.hasUserReportedReview, reviewId],
     queryFn: () => hasUserReportedReview({ reviewId }),
     enabled: !!reviewId,
     staleTime: 5 * 60 * 1000, // 5 minutos

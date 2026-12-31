@@ -1,3 +1,4 @@
+import { REAL_ESTATE_REVIEWS } from '@/constants/query-keys.constant';
 import { useAuthMutation } from '@/shared/auth/useAuthMutation.hook';
 import { useQuery } from '@tanstack/react-query';
 import { reportRealEstateAction } from '@/modules/moderation/presentation';
@@ -13,12 +14,13 @@ const hasUserReportedRealEstate = createHasUserReportedRealEstateQuery({ reposit
 export const useReportRealEstate = () => {
   return useAuthMutation({
     mutationFn: reportRealEstateAction,
+    invalidateQueryKeys: [[REAL_ESTATE_REVIEWS.hasUserReportedRealEstate]],
   });
 };
 
 export const useHasUserReportedRealEstate = (realEstateId?: string) => {
   return useQuery({
-    queryKey: ['has-user-reported-real-estate', realEstateId],
+    queryKey: [REAL_ESTATE_REVIEWS.hasUserReportedRealEstate, realEstateId],
     queryFn: () => hasUserReportedRealEstate({ realEstateId }),
     enabled: !!realEstateId,
     staleTime: 5 * 60 * 1000,

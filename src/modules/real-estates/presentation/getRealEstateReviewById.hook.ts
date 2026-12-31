@@ -16,7 +16,7 @@ export const useGetRealEstateReviewById = ({
   reviewId: string;
 }): UseQueryResult<RealEstateReviewWithVotesPublic | null> => {
   return useQuery({
-    queryKey: [REAL_ESTATE_REVIEWS.getRealEstateReviewById],
+    queryKey: [REAL_ESTATE_REVIEWS.getRealEstateReviewById, reviewId],
     queryFn: () => getRealEstateReviewById({ reviewId }),
   });
 };
